@@ -1,0 +1,29 @@
+{
+  "id": "chatcmpl-cqg3la26j0t1f3d344kvosj",
+  "object": "chat.completion",
+  "created": 1793815023,
+  "model": "qwen3.5-4b",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "",
+        "reasoning_content": "Thinking Process:\n\n1.  **Analyze the Request:**\n    *   Question: \"نام پایتخت ایران چیست؟\" (What is the name of the capital of Iran?)\n    *   Constraint: \"پاسخ کوتاه بده\" (Give a short answer).\n    *   Language: Persian (Farsi).\n\n2.  **Identify the Fact:**\n    *   The capital of Iran is Tehran.\n    *   Persian name: تهران.",
+        "tool_calls": []
+      },
+      "logprobs": null,
+      "finish_reason": "length"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 24,
+    "completion_tokens": 100,
+    "total_tokens": 124,
+    "completion_tokens_details": {
+      "reasoning_tokens": 95
+    }
+  },
+  "stats": {},
+  "system_fingerprint": "qwen3.5-4b"
+}

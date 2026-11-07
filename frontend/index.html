@@ -1,0 +1,1705 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IranOilJob CV Copilot v2.0 | دستیار هوشمند بررسی و ممیزی رزومه‌ها</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Vazirmatn Persian Font -->
+    <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" />
+    <style>
+        body { font-family: 'Vazirmatn', sans-serif; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .tab-btn.active {
+            border-bottom: 3px solid #0d9488;
+            color: #0f766e;
+            font-weight: 700;
+            background-color: #f0fdfa;
+        }
+        .tab-btn {
+            border-bottom: 3px solid transparent;
+            color: #64748b;
+            transition: all 0.2s ease;
+        }
+        .tab-btn:hover:not(.active) {
+            color: #0f172a;
+            background-color: #f8fafc;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 h-screen flex flex-col overflow-hidden select-none">
+
+    <!-- Top Navigation Header -->
+    <header class="bg-white border-b border-slate-200 px-6 py-2.5 flex items-center justify-between shrink-0 shadow-xs z-20">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 bg-gradient-to-br from-teal-600 to-emerald-700 rounded-xl flex items-center justify-center text-white font-black text-xl shadow-md">
+                🛢️
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="font-black text-slate-800 text-base">دستیار هوشمند همگام‌سازی رزومه‌ها</h1>
+                    <span class="text-[11px] font-bold px-2 py-0.5 bg-teal-100 text-teal-800 rounded-full">v2.0 Modern</span>
+                    <span class="text-xs text-slate-400 font-mono">IranOilJob CV Copilot</span>
+                </div>
+                <p class="text-xs text-slate-500">پروتکل ایمنی داده صفر، سد قرنطینه ساندباکس و استخراج چندرسانه‌ای بینایی ماشین</p>
+            </div>
+        </div>
+
+        <!-- Header Status Badges & Quick Controls -->
+        <div class="flex items-center gap-3">
+            <!-- Sandbox Lock Status -->
+            <div id="sandboxStatusPill" class="flex items-center gap-1.5 px-3 py-1 bg-amber-50 text-amber-800 border border-amber-200 rounded-full text-xs font-bold">
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></span>
+                <span>قفل ساندباکس فعال (محافظت از رزومه‌های زنده)</span>
+            </div>
+
+            <!-- Active AI Model Badge -->
+            <div id="aiModelPill" class="flex items-center gap-1.5 px-3 py-1 bg-indigo-50 text-indigo-800 border border-indigo-200 rounded-full text-xs font-semibold">
+                <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+                <span id="aiModelPillText">در حال شناسایی مدل...</span>
+            </div>
+
+            <!-- Quick Demo Reset Button in Header -->
+            <button onclick="confirmResetDemo()" class="text-xs bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 px-3 py-1.5 rounded-lg font-bold transition flex items-center gap-1.5 shadow-xs" title="پاکسازی داده‌های محلی جهت ارائه زنده به کارفرما">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                <span>ریست داده‌ها برای دمو</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Step Navigation Tab Bar -->
+    <nav class="bg-white border-b border-slate-200 px-6 flex items-center gap-2 shrink-0 shadow-xs z-10">
+        <button onclick="switchTab('tab-ai')" id="btn-tab-ai" class="tab-btn active px-4 py-3 text-sm font-semibold flex items-center gap-2">
+            <span class="w-5 h-5 rounded-full bg-teal-700 text-white flex items-center justify-center text-xs">۱</span>
+            <span>هوش مصنوعی و مدل‌ها</span>
+            <span id="tabAiBadge" class="text-[10px] bg-slate-200 text-slate-700 px-1.5 py-0.2 rounded-full">LM Studio</span>
+        </button>
+
+        <button onclick="switchTab('tab-crawl')" id="btn-tab-crawl" class="tab-btn px-4 py-3 text-sm font-semibold flex items-center gap-2">
+            <span class="w-5 h-5 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-xs">۲</span>
+            <span>خزش و دریافت زنده</span>
+            <span id="tabCrawlBadge" class="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.2 rounded-full font-bold">IranOilJob</span>
+        </button>
+
+        <button onclick="switchTab('tab-diff')" id="btn-tab-diff" class="tab-btn px-4 py-3 text-sm font-semibold flex items-center gap-2">
+            <span class="w-5 h-5 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-xs">۳</span>
+            <span>استودیوی مقایسه و رفع مغایرت</span>
+            <span id="tabDiffBadge" class="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.2 rounded-full font-bold">۰ مغایرت</span>
+        </button>
+
+        <button onclick="switchTab('tab-security')" id="btn-tab-security" class="tab-btn px-4 py-3 text-sm font-semibold flex items-center gap-2">
+            <span class="w-5 h-5 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-xs">۴</span>
+            <span>ممیزی و امنیت ساندباکس</span>
+            <span class="text-[10px] bg-indigo-100 text-indigo-800 px-1.5 py-0.2 rounded-full font-bold">Zero-Risk</span>
+        </button>
+    </nav>
+
+    <!-- Main Workspace Container (Tab Contents) -->
+    <main class="flex-1 flex overflow-hidden relative">
+
+        <!-- ========================================== -->
+        <!-- TAB 1: AI SETUP & LM STUDIO MODELS         -->
+        <!-- ========================================== -->
+        <section id="tab-ai" class="flex-1 overflow-y-auto p-6 space-y-6">
+            <div class="max-w-5xl mx-auto space-y-6">
+
+                <!-- Step Guidance Banner -->
+                <div class="bg-gradient-to-r from-teal-50 to-emerald-50 border border-teal-200 rounded-2xl p-5 shadow-xs flex items-start gap-4">
+                    <div class="text-3xl">🤖</div>
+                    <div class="flex-1">
+                        <h2 class="text-base font-bold text-teal-900 mb-1">گام اول: اتصال به هوش مصنوعی و انتخاب مدل بینایی ماشین (Vision)</h2>
+                        <p class="text-xs text-teal-700 leading-relaxed">
+                            در این بخش، سامانه به صورت خودکار مدل‌های نصب‌شده در LM Studio را شناسایی کرده و قابلیت‌های هر یک نظیر <span class="font-bold underline">بینایی ماشین (Vision Multimodal)</span>، <span class="font-bold underline">تفکر تحلیلی (Reasoning/CoT)</span> و سرعت پردازش را استخراج می‌کند. شما می‌توانید مدل دلخواه را جهت خواندن جداول و متون رزومه‌ها انتخاب و تست نمایید.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- LM Studio Connectivity Card -->
+                <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+                        <div class="flex items-center gap-3">
+                            <span id="lmStudioDot" class="w-3.5 h-3.5 rounded-full bg-emerald-500 shadow-sm animate-pulse"></span>
+                            <div>
+                                <h3 class="font-bold text-slate-800 text-sm">وضعیت سرور LM Studio (لوکال)</h3>
+                                <p class="text-xs text-slate-400 font-mono">http://127.0.0.1:1234/v1</p>
+                            </div>
+                        </div>
+                        <button onclick="loadAiModels()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-3 py-1.5 rounded-lg border border-slate-200 flex items-center gap-1.5 transition">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                            <span>تازه‌سازی لیست مدل‌ها</span>
+                        </button>
+                    </div>
+
+                    <!-- Model Selector & Capabilities Section -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
+                        <div class="space-y-3">
+                            <label class="block text-xs font-bold text-slate-700">انتخاب مدل فعال پردازش رزومه‌ها:</label>
+                            <select id="modelSelect" onchange="onModelSelectChange()" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-xs rounded-xl p-3 font-mono focus:ring-2 focus:ring-teal-500 focus:outline-none">
+                                <option value="">در حال بارگذاری مدل‌ها از LM Studio...</option>
+                            </select>
+
+                            <!-- Detected Badges of Current Selected Model -->
+                            <div class="space-y-1.5">
+                                <span class="text-[11px] font-semibold text-slate-500">قابلیت‌های شناسایی‌شده این مدل:</span>
+                                <div id="modelBadgesContainer" class="flex flex-wrap gap-2">
+                                    <span class="text-xs text-slate-400">یک مدل را انتخاب کنید</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Vision Toggle & Explanation -->
+                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+                            <div class="flex items-center justify-between">
+                                <label for="useVisionToggle" class="text-xs font-bold text-slate-800 flex items-center gap-2 cursor-pointer">
+                                    <span>👁️ فعال‌سازی بینایی ماشین (Vision Mode)</span>
+                                </label>
+                                <input type="checkbox" id="useVisionToggle" checked class="w-4 h-4 text-teal-600 rounded focus:ring-teal-500 cursor-pointer">
+                            </div>
+                            <p class="text-[11px] text-slate-500 leading-relaxed">
+                                با فعال بودن این گزینه، صفحات PDF رزومه به صورت تصاویر شفاف (150 DPI) رندر شده و مستقیماً به انکودر تصویری مدل هوش مصنوعی ارسال می‌شوند. این امر باعث می‌شود ساختارهای جدولی، لوگوها، سربرگ‌ها و سوابق شغلی بسیار دقیق‌تر از حالت متنی ساده استخراج شوند.
+                            </p>
+                            <div class="pt-1">
+                                <button onclick="saveModelSelection()" class="w-full bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold py-2.5 px-4 rounded-xl transition shadow-xs flex items-center justify-center gap-1.5">
+                                    <span>💾 ذخیره و اعمال این مدل در کل سیستم</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Model Live Benchmark Card -->
+                <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                        <div>
+                            <h3 class="font-bold text-slate-800 text-sm">سنجش و تست زنده پاسخ مدل (Live Benchmark)</h3>
+                            <p class="text-xs text-slate-400">تست صحت ارتباط، زمان پاسخ‌دهی (Latency) و ساختار استدلال مدل قبل از اجرای صف</p>
+                        </div>
+                        <button id="testModelBtn" onclick="runModelBenchmark()" class="text-xs bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2 rounded-xl transition shadow-xs flex items-center gap-2">
+                            <span>⚡ تست سرعت و پاسخ مدل</span>
+                        </button>
+                    </div>
+
+                    <!-- Benchmark Result Box -->
+                    <div id="benchmarkResultBox" class="hidden bg-slate-900 text-slate-100 rounded-xl p-4 font-mono text-xs space-y-2">
+                        <div class="flex items-center justify-between border-b border-slate-800 pb-2 text-slate-400 text-[11px]">
+                            <span>مدل: <span id="benchModelName" class="text-teal-400"></span></span>
+                            <span>تاخیر پاسخ: <span id="benchLatency" class="text-amber-400"></span> ms</span>
+                        </div>
+                        <div>
+                            <span class="text-slate-400 text-[11px] block mb-1">پاسخ دریافتی (JSON):</span>
+                            <pre id="benchContent" class="text-emerald-400 text-[11px] whitespace-pre-wrap"></pre>
+                        </div>
+                        <div id="benchReasoningDiv" class="hidden border-t border-slate-800 pt-2">
+                            <span class="text-slate-400 text-[11px] block mb-1">تفکر تحلیلی مدل (Reasoning Content):</span>
+                            <pre id="benchReasoning" class="text-purple-300 text-[11px] whitespace-pre-wrap"></pre>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step Footer Navigation -->
+                <div class="flex items-center justify-end pt-2">
+                    <button onclick="switchTab('tab-crawl')" class="bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs py-3 px-6 rounded-xl transition shadow-md flex items-center gap-2">
+                        <span>ادامه به مرحله ۲: خزش و دریافت زنده</span>
+                        <span>➔</span>
+                    </button>
+                </div>
+
+            </div>
+        </section>
+
+
+        <!-- ========================================== -->
+        <!-- TAB 2: LIVE CRAWLING & INGESTION           -->
+        <!-- ========================================== -->
+        <section id="tab-crawl" class="hidden flex-1 overflow-y-auto p-6 space-y-6">
+            <div class="max-w-5xl mx-auto space-y-6">
+
+                <!-- Step Guidance Banner (Two-Stage Architecture) -->
+                <div class="bg-gradient-to-r from-emerald-50 to-sky-50 border border-emerald-200 rounded-2xl p-5 shadow-xs flex items-start gap-4">
+                    <div class="text-3xl">🌐</div>
+                    <div class="flex-1">
+                        <div class="flex items-center gap-2 mb-1">
+                            <h2 class="text-base font-bold text-emerald-950">گام دوم: دریافت زنده اطلاعات (مرحله ۱) و صف پردازش هوش مصنوعی (مرحله ۲)</h2>
+                            <span class="text-[11px] font-bold px-2 py-0.5 bg-emerald-200 text-emerald-900 rounded-full">۲ مرحله‌ای و ناهمگام</span>
+                        </div>
+                        <p class="text-xs text-emerald-800 leading-relaxed">
+                            جهت حداکثر سرعت و شفافیت برای کارفرما، فرآیند به دو مرحله تفکیک شده است: <b>مرحله ۱:</b> دریافت فوق‌سریع مشخصات و دانلود فایل‌های PDF از پرتال ایران اویل جاب و نمایش فوری در جدول. <b>مرحله ۲:</b> ارسال رزومه‌ها به صف پردازش مدل هوش مصنوعی (مهلت تا ۵ دقیقه جهت تحلیل عمیق بینایی و استخراج جداول).
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Stats Summary Cards -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-teal-50 border border-teal-200 flex items-center justify-center text-teal-600 font-bold text-xl">
+                            📄
+                        </div>
+                        <div>
+                            <span class="text-xs text-slate-400 font-semibold block">رزومه‌های ثبت‌شده در سیستم</span>
+                            <span id="statTotalCvs" class="text-2xl font-black text-slate-800">0</span>
+                            <span class="text-[10px] text-teal-600 block">(شامل واقعی و ساندباکس)</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 font-bold text-xl">
+                            ⏳
+                        </div>
+                        <div>
+                            <span class="text-xs text-slate-400 font-semibold block">در صف پردازش هوش مصنوعی</span>
+                            <span id="statWaitingAi" class="text-2xl font-black text-amber-600">0</span>
+                            <span class="text-[10px] text-amber-700 block">در نوبت تحلیل مدل</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600 font-bold text-xl">
+                            ✓
+                        </div>
+                        <div>
+                            <span class="text-xs text-slate-400 font-semibold block">آماده بررسی و رفع مغایرت</span>
+                            <span id="statReadyReview" class="text-2xl font-black text-emerald-600">0</span>
+                            <span class="text-[10px] text-emerald-700 block">تحلیل‌شده و آماده تایید</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Portal Database Statistics from IranOilJob -->
+                <div id="portalStatsBar" class="bg-gradient-to-r from-slate-900 via-slate-900 to-slate-950 text-white border border-slate-800 rounded-2xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span class="text-xs font-bold text-slate-200">آمار زنده پایگاه داده سایت ایران اویل‌جاب (IranOilJob Live Data):</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+                        <span class="bg-slate-800/80 px-2.5 py-1 rounded-lg border border-slate-700">کل رزومه‌ها: <b id="pStatAll" class="text-teal-300">-</b></span>
+                        <span class="bg-slate-800/80 px-2.5 py-1 rounded-lg border border-slate-700">بررسی‌نشده (کد ۶۰): <b id="pStatNotReviewed" class="text-amber-400">-</b></span>
+                        <span class="bg-slate-800/80 px-2.5 py-1 rounded-lg border border-slate-700">در انتظار تایید نهایی (کد ۲۰): <b id="pStatAwaitingFinal" class="text-indigo-300">-</b></span>
+                        <span class="bg-slate-800/80 px-2.5 py-1 rounded-lg border border-slate-700">تایید شده ادمین (کد ۴۰): <b id="pStatApproved" class="text-emerald-400">-</b></span>
+                    </div>
+                    <button onclick="fetchPortalStats()" class="text-[11px] text-teal-400 hover:text-teal-300 flex items-center gap-1 font-sans">
+                        <span>تازه‌سازی وضعیت پرتال</span> ⟳
+                    </button>
+                </div>
+
+                <!-- Live Crawl Action Bar (Stage 1) -->
+                <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <span class="text-xs font-bold text-slate-700">مرحله ۱: دریافت فوری رزومه از سایت:</span>
+                        
+                        <!-- Status Filter Selector -->
+                        <select id="crawlStatusSelect" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500">
+                            <option value="AUTO" selected>🤖 خودکار هوشمند (بررسی‌نشده‌ها یا جدیدترین)</option>
+                            <option value="ALL">🌐 جدیدترین رزومه‌های ثبت‌شده سایت (بدون فیلتر)</option>
+                            <option value="20">⏳ در انتظار تایید نهایی (Status 20)</option>
+                            <option value="60">📋 بررسی‌نشده‌ها (Status 60)</option>
+                            <option value="40">✅ رزومه‌های تایید شده ادمین (Status 40)</option>
+                        </select>
+
+                        <!-- Count Selector -->
+                        <select id="crawlLimitSelect" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500">
+                            <option value="5" selected>۵ رزومه اول (سریع)</option>
+                            <option value="10">۱۰ رزومه (پیشنهادی دمو)</option>
+                            <option value="25">۲۵ رزومه (جامع)</option>
+                        </select>
+
+                        <button id="startCrawlBtn" onclick="runLiveCrawl()" class="bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs px-4 py-2 rounded-xl transition shadow-sm flex items-center gap-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                            <span>۱. دریافت سریع از سایت و دانلود PDF</span>
+                        </button>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <!-- Clean Reset Button -->
+                        <button onclick="confirmResetDemo()" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 font-bold text-xs px-4 py-2 rounded-xl transition flex items-center gap-1.5 shadow-xs" title="ریست کامل دمو برای کارفرما">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                            <span>پاکسازی و ریست داده‌ها جهت دمو</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- AI Processing Queue Tracker Card (Stage 2) -->
+                <div id="aiQueueTrackerCard" class="bg-gradient-to-r from-slate-900 via-slate-900 to-indigo-950 text-white border border-slate-800 rounded-2xl p-5 shadow-md space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+                        <div class="flex items-center gap-3">
+                            <span id="queuePulseDot" class="w-3 h-3 rounded-full bg-emerald-400 animate-pulse"></span>
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <h3 class="font-bold text-sm text-white">صف پردازش هوش مصنوعی (AI Queue Worker)</h3>
+                                    <span id="queueStatusBadge" class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-800">فعال</span>
+                                </div>
+                                <p class="text-xs text-slate-400">مرحله ۲: استخراج خودکار فیلدها و کشف مغایرت‌ها با مهلت تا ۵ دقیقه برای هر رزومه</p>
+                            </div>
+                        </div>
+
+                        <!-- Queue Controls -->
+                        <div class="flex items-center gap-2">
+                            <button id="queueStartBtn" onclick="toggleQueueRun(true)" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-3.5 py-1.5 rounded-xl transition shadow-xs flex items-center gap-1.5">
+                                <span>▶ شروع / ادامه صف</span>
+                            </button>
+                            <button id="queuePauseBtn" onclick="toggleQueueRun(false)" class="bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs px-3.5 py-1.5 rounded-xl transition border border-slate-700 flex items-center gap-1.5">
+                                <span>⏸ توقف موقت</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Live Progress & Current Status -->
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between text-xs font-mono">
+                            <span id="queueCurrentInfo" class="text-slate-300 flex items-center gap-2">
+                                آماده دریافت کار جدید...
+                            </span>
+                            <span id="queueCountSummary" class="text-teal-400 font-bold">
+                                ۰ در صف / ۰ آماده بررسی
+                            </span>
+                        </div>
+
+                        <!-- Animated Progress Bar -->
+                        <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden border border-slate-700">
+                            <div id="queueProgressBar" class="bg-gradient-to-r from-teal-500 via-indigo-400 to-emerald-400 h-2 rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Resumes Table -->
+                <div class="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
+                    <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <h3 class="font-bold text-slate-800 text-sm">فهرست رزومه‌های موجود در سامانه</h3>
+                            <span id="resumesTableCount" class="text-xs text-slate-400 font-mono">0 مورد</span>
+                        </div>
+                        <span class="text-[11px] text-teal-700 font-semibold">بروزرسانی لحظه‌ای وضعیت صف</span>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-right text-xs">
+                            <thead class="bg-slate-50 text-slate-500 border-b border-slate-100 text-[11px]">
+                                <tr>
+                                    <th class="py-3 px-4 font-bold">شناسه رزومه</th>
+                                    <th class="py-3 px-4 font-bold">نام کارجو</th>
+                                    <th class="py-3 px-4 font-bold">نوع مدرک</th>
+                                    <th class="py-3 px-4 font-bold">نوع رکورد</th>
+                                    <th class="py-3 px-4 font-bold">وضعیت پردازش</th>
+                                    <th class="py-3 px-4 font-bold">مغایرت‌ها / تکمیل خودکار</th>
+                                    <th class="py-3 px-4 font-bold text-center">عملیات</th>
+                                </tr>
+                            </thead>
+                            <tbody id="resumesTableBody" class="divide-y divide-slate-100">
+                                <tr>
+                                    <td colspan="7" class="text-center py-8 text-slate-400">در حال بارگذاری داده‌ها...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Step Footer Navigation -->
+                <div class="flex items-center justify-between pt-2">
+                    <button onclick="switchTab('tab-ai')" class="text-slate-600 hover:text-slate-800 font-bold text-xs py-2 px-4 rounded-xl border border-slate-300 transition">
+                        <span>⬅ بازگشت به مرحله ۱ (هوش مصنوعی)</span>
+                    </button>
+                    <button onclick="switchTab('tab-diff')" class="bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs py-3 px-6 rounded-xl transition shadow-md flex items-center gap-2">
+                        <span>ادامه به مرحله ۳: استودیوی مقایسه و رفع مغایرت</span>
+                        <span>➔</span>
+                    </button>
+                </div>
+
+            </div>
+        </section>
+
+
+        <!-- ========================================== -->
+        <!-- TAB 3: DIFF & VERIFICATION STUDIO (3-COL)  -->
+        <!-- ========================================== -->
+        <section id="tab-diff" class="hidden flex-1 flex overflow-hidden">
+            
+            <!-- Column 1 (Right): Candidate Selector -->
+            <aside class="w-80 border-l border-slate-200 bg-white flex flex-col shrink-0">
+                <div class="p-3 border-b border-slate-100 flex items-center justify-between">
+                    <div>
+                        <span class="text-xs font-bold text-slate-700">انتخاب کارجو جهت ممیزی</span>
+                        <span id="diffQueueCount" class="text-[11px] text-teal-600 font-bold block">(0 مورد)</span>
+                    </div>
+                    <button onclick="loadCvs()" class="text-xs text-teal-600 hover:text-teal-700 font-bold">تازه‌سازی</button>
+                </div>
+
+                <!-- CV List -->
+                <div id="cvQueueList" class="flex-1 overflow-y-auto p-2 space-y-2">
+                    <div class="text-center py-8 text-xs text-slate-400">در حال دریافت لیست رزومه‌ها...</div>
+                </div>
+            </aside>
+
+            <!-- Column 2 (Middle): Field Diff Editor -->
+            <section class="flex-1 flex flex-col bg-slate-50 overflow-hidden border-l border-slate-200">
+                
+                <!-- Diff Top Control Bar -->
+                <div class="bg-white border-b border-slate-200 px-6 py-3 flex items-center justify-between shrink-0">
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-lg bg-teal-100 text-teal-800 flex items-center justify-center font-bold text-sm">
+                            👤
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <h2 id="currentCandidateName" class="font-bold text-sm text-slate-800">کارجویی انتخاب نشده است</h2>
+                                <span id="candidateDocTypeBadge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full"></span>
+                            </div>
+                            <span id="currentCvIdBadge" class="text-[11px] text-slate-400 font-mono">شناسه: -</span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <!-- AI Re-analyze Button -->
+                        <button id="reanalyzeBtn" onclick="triggerReanalyze()" class="text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 shadow-xs">
+                            <span>⚡ تحلیل مجدد با مدل فعال</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Scrollable Field Cards Container -->
+                <div id="diffFieldsContainer" class="flex-1 overflow-y-auto p-6 space-y-4">
+                    <div class="text-center py-16 text-slate-400 text-sm">
+                        لطفاً یک رزومه را از ستون سمت راست انتخاب کنید تا مغایرت‌ها نمایش داده شود.
+                    </div>
+                </div>
+
+                <!-- Diff Bottom Actions -->
+                <div class="bg-white border-t border-slate-200 px-6 py-3 flex items-center justify-between shrink-0 shadow-xs">
+                    <div class="flex items-center gap-2 text-xs text-slate-500">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        <span>فیلدهای تایید شده آماده ثبت در سیستم هستند.</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="switchTab('tab-security')" class="bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs py-2 px-5 rounded-xl transition shadow-xs flex items-center gap-1.5">
+                            <span>مشاهده ممیزی و تست تزریق (مرحله ۴) ➔</span>
+                        </button>
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- Column 3 (Left): Live PDF Preview Viewer -->
+            <aside class="w-1/2 flex flex-col bg-slate-900 border-r border-slate-200 shrink-0">
+                <div class="bg-slate-800 px-4 py-2.5 text-white flex items-center justify-between shrink-0 text-xs border-b border-slate-700">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-teal-400"></span>
+                        <span class="font-bold">پیش‌نمایش زنده مدرک (PDF)</span>
+                    </div>
+
+                    <!-- PDF Switcher Tabs -->
+                    <div class="flex items-center gap-1 bg-slate-900 p-0.5 rounded-lg border border-slate-700">
+                        <button id="pdfTabPersonal" onclick="switchPdfView('personal')" class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-teal-600 text-white transition">
+                            📑 رزومه شخصی
+                        </button>
+                        <button id="pdfTabOiljob" onclick="switchPdfView('oiljob')" class="px-2.5 py-1 rounded-md text-[11px] font-bold text-slate-300 hover:bg-slate-800 transition">
+                            📄 گزارش اویل‌جاب
+                        </button>
+                    </div>
+
+                    <a id="downloadPdfLink" href="#" target="_blank" class="text-[11px] text-teal-300 hover:text-teal-200 underline">
+                        دانلود فایل
+                    </a>
+                </div>
+
+                <!-- PDF Guidance Notice -->
+                <div id="pdfNoticeBar" class="bg-slate-950 text-slate-300 px-4 py-2 text-[11px] border-b border-slate-800 flex items-center justify-between">
+                    <span id="pdfNoticeText">در حال بارگذاری پیش‌نمایش مدرک...</span>
+                </div>
+
+                <div class="flex-1 relative bg-slate-900 overflow-hidden flex items-center justify-center">
+                    <iframe id="pdfViewerFrame" src="" class="w-full h-full border-0"></iframe>
+                    <div id="pdfViewerPlaceholder" class="text-center text-slate-400 text-xs p-6">
+                        <div class="text-4xl mb-2">📑</div>
+                        <span>پس از انتخاب کارجو، فایل PDF رسمی رزومه اینجا نمایش داده می‌شود.</span>
+                    </div>
+                </div>
+            </aside>
+
+        </section>
+
+
+        <!-- ========================================== -->
+        <!-- TAB 4: SECURITY, DRY-RUN & AUDIT LOG       -->
+        <!-- ========================================== -->
+        <section id="tab-security" class="hidden flex-1 overflow-y-auto p-6 space-y-6">
+            <div class="max-w-5xl mx-auto space-y-6">
+
+                <!-- Step Guidance Banner -->
+                <div class="bg-gradient-to-r from-purple-50 to-indigo-50 border border-purple-200 rounded-2xl p-5 shadow-xs flex items-start gap-4">
+                    <div class="text-3xl">🛡️</div>
+                    <div class="flex-1">
+                        <h2 class="text-base font-bold text-purple-950 mb-1">گام چهارم: پروتکل ایمنی داده صفر، تزریق ایمن (Dry-Run) و ممیزی</h2>
+                        <p class="text-xs text-purple-800 leading-relaxed">
+                            این سامانه دارای سد قرنطینه دکوراتور <span class="font-mono font-bold">@enforce_edit_sandbox</span> است. رزومه‌های واقعی کارفرمایان تحت هیچ شرایطی در سایت تغییر نمی‌یابند و خطای ۴۰۳ صادر می‌شود. تغییرات فقط روی شناسه‌های اسباب‌بازی ساندباکس مجاز است و برای هر تغییر، بکاپ طلایی با هش SHA-256 ذخیره می‌گردد.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Sandbox Simulator Card -->
+                <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
+                    <h3 class="font-bold text-slate-800 text-sm border-b border-slate-100 pb-3">شبیه‌ساز تزریق و راستی‌آزمایی سد قرنطینه (Sandbox Test)</h3>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                        <!-- Real CV Injection (Should Fail with 403) -->
+                        <div class="bg-rose-50 border border-rose-200 rounded-xl p-4 space-y-2">
+                            <span class="font-bold text-rose-800 block">تست امنیتی: تلاش برای ویرایش رزومه واقعی در سایت</span>
+                            <p class="text-[11px] text-rose-700">شناسه: #127107 (کارجوی واقعی سایت)</p>
+                            <button onclick="testSecurityRealCV()" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-bold py-2 rounded-lg transition shadow-xs">
+                                🛑 تست تلاش برای ویرایش در سایت اصلی (تضمین ایمنی)
+                            </button>
+                            <span id="realSecResult" class="block text-[11px] font-mono text-rose-800 mt-1"></span>
+                        </div>
+
+                        <!-- Sandbox CV Injection (Allowed with Dry-run) -->
+                        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-4 space-y-2">
+                            <span class="font-bold text-emerald-800 block">تست ساندباکس: تزریق به رزومه تستی اسباب‌بازی</span>
+                            <p class="text-[11px] text-emerald-700">شناسه: #999001 (علی رضایی - ساندباکس)</p>
+                            <button onclick="testSecuritySandboxCV()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 rounded-lg transition shadow-xs">
+                                ✅ اجرای شبیه‌سازی تزریق به فرم (Dry-Run Simulator)
+                            </button>
+                            <span id="sandboxSecResult" class="block text-[11px] font-mono text-emerald-800 mt-1"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Audit Log Table Card -->
+                <div class="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
+                    <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+                        <h3 class="font-bold text-slate-800 text-sm">دفتر ثبت وقایع ممیزی سامانه (Audit Trail)</h3>
+                        <button onclick="fetchAuditLogs()" class="text-xs text-teal-600 hover:text-teal-700 font-bold">تازه‌سازی</button>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-right text-xs">
+                            <thead class="bg-slate-50 text-slate-500 border-b border-slate-100 text-[11px]">
+                                <tr>
+                                    <th class="py-3 px-4 font-bold">شناسه لاگ</th>
+                                    <th class="py-3 px-4 font-bold">زمان</th>
+                                    <th class="py-3 px-4 font-bold">نوع رخداد</th>
+                                    <th class="py-3 px-4 font-bold">رزومه هدف</th>
+                                    <th class="py-3 px-4 font-bold">وضعیت</th>
+                                    <th class="py-3 px-4 font-bold">جزئیات</th>
+                                </tr>
+                            </thead>
+                            <tbody id="auditTableBody" class="divide-y divide-slate-100 font-mono text-[11px]">
+                                <tr>
+                                    <td colspan="6" class="text-center py-6 text-slate-400">در حال دریافت وقایع ممیزی...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ========================================== -->
+    <!-- ALWAYS VISIBLE BOTTOM CONSOLE DRAWER       -->
+    <!-- ========================================== -->
+    <div id="consoleContainer" class="bg-slate-950 text-slate-200 border-t border-slate-800 shrink-0 flex flex-col transition-all duration-300 z-30" style="height: 42px;">
+        
+        <!-- Console Bar Header -->
+        <div class="px-4 py-2 bg-slate-900 border-b border-slate-800 flex items-center justify-between text-xs cursor-pointer select-none" onclick="toggleConsole()">
+            <div class="flex items-center gap-3">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span class="font-bold text-slate-300">کنسول مانیتورینگ زنده سیستم (System Console)</span>
+                <span id="logTotalBadge" class="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded-full font-mono">0 لاگ</span>
+                <span id="logErrorCountBadge" class="hidden text-[10px] bg-rose-950 text-rose-300 border border-rose-800 px-2 py-0.5 rounded-full font-mono">0 خطا</span>
+                <span id="lastLogSnippet" class="text-[11px] text-slate-500 truncate max-w-xl font-mono hidden md:inline"></span>
+            </div>
+
+            <div class="flex items-center gap-3" onclick="event.stopPropagation()">
+                <!-- Filter Buttons -->
+                <div class="flex items-center gap-1 bg-slate-950 p-0.5 rounded border border-slate-800">
+                    <button onclick="setLogFilter('ALL')" id="filterBtnALL" class="log-filter-btn px-2 py-0.5 rounded bg-teal-600 text-white text-[10px] font-bold">همه</button>
+                    <button onclick="setLogFilter('ERROR')" id="filterBtnERROR" class="log-filter-btn px-2 py-0.5 rounded bg-slate-800 text-slate-300 hover:bg-slate-700 text-[10px]">خطاها</button>
+                    <button onclick="setLogFilter('WARNING')" id="filterBtnWARNING" class="log-filter-btn px-2 py-0.5 rounded bg-slate-800 text-slate-300 hover:bg-slate-700 text-[10px]">هشدارها</button>
+                    <button onclick="setLogFilter('INFO')" id="filterBtnINFO" class="log-filter-btn px-2 py-0.5 rounded bg-slate-800 text-slate-300 hover:bg-slate-700 text-[10px]">اطلاعات</button>
+                </div>
+
+                <button onclick="toggleConsole()" id="consoleToggleIcon" class="text-xs text-slate-400 hover:text-white font-bold ml-1">
+                    ▲ باز کردن کنسول
+                </button>
+            </div>
+        </div>
+
+        <!-- Console Log Stream List -->
+        <div id="consoleLogList" class="flex-1 overflow-y-auto p-2 font-mono text-[11px] space-y-1 bg-slate-950 select-text">
+            <!-- Dynamically populated -->
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-2xl text-xs font-semibold flex items-center gap-2 transition-all duration-300 opacity-0 pointer-events-none translate-y-[-20px]">
+        <span id="toastIcon">ℹ️</span>
+        <span id="toastMsg">پیام سامانه</span>
+    </div>
+
+    <!-- Frontend Interactive Logic Script -->
+    <script>
+        let currentCvId = null;
+        let allCvsData = [];
+        let allModelsData = [];
+        let isConsoleOpen = false;
+        let currentLogFilter = 'ALL';
+        let allLogs = [];
+
+        // --- Toast System ---
+        function showToast(message, isError = false) {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toastIcon');
+            const msg = document.getElementById('toastMsg');
+            icon.innerText = isError ? '❌' : '✅';
+            msg.innerText = message;
+            toast.className = `fixed top-5 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl shadow-2xl text-xs font-semibold flex items-center gap-2 transition-all duration-300 opacity-100 translate-y-0 ${isError ? 'bg-rose-900 text-rose-100 border border-rose-700' : 'bg-slate-900 text-emerald-300 border border-slate-700'}`;
+            setTimeout(() => {
+                toast.className = 'fixed top-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-2xl text-xs font-semibold flex items-center gap-2 transition-all duration-300 opacity-0 pointer-events-none translate-y-[-20px]';
+            }, 3500);
+        }
+
+        // --- Tab Navigation ---
+        function switchTab(tabId) {
+            ['tab-ai', 'tab-crawl', 'tab-diff', 'tab-security'].forEach(id => {
+                const el = document.getElementById(id);
+                const btn = document.getElementById('btn-' + id);
+                if (id === tabId) {
+                    el.classList.remove('hidden');
+                    if (id === 'tab-diff') el.classList.add('flex');
+                    btn.classList.add('active');
+                } else {
+                    el.classList.add('hidden');
+                    if (id === 'tab-diff') el.classList.remove('flex');
+                    btn.classList.remove('active');
+                }
+            });
+
+            if (tabId === 'tab-security') {
+                fetchAuditLogs();
+            }
+        }
+
+        // --- System Status & Initialization ---
+        async function fetchSystemStatus() {
+            try {
+                const res = await fetch('/api/status');
+                const data = await res.json();
+                
+                // Update Model Pill
+                const modelPillText = document.getElementById('aiModelPillText');
+                modelPillText.innerText = `${data.ai_model} ${data.use_vision ? '(👁️ بینایی فعال)' : ''}`;
+
+                // Update Stats
+                document.getElementById('statTotalCvs').innerText = data.stats.total_cvs;
+                document.getElementById('statReadyReview').innerText = data.stats.ready_review;
+                document.getElementById('statToyCvs').innerText = data.stats.toy_cvs;
+
+                // LM Studio indicator
+                const dot = document.getElementById('lmStudioDot');
+                if (data.ai_server_online) {
+                    dot.className = "w-3.5 h-3.5 rounded-full bg-emerald-500 shadow-sm animate-pulse";
+                } else {
+                    dot.className = "w-3.5 h-3.5 rounded-full bg-rose-500 shadow-sm";
+                }
+
+                return data;
+            } catch (e) {
+                console.error("Status fetch error:", e);
+            }
+        }
+
+        // --- Tab 1: AI Models & Capabilities ---
+        async function loadAiModels() {
+            try {
+                const res = await fetch('/api/ai/models');
+                const data = await res.json();
+                allModelsData = data.models || [];
+
+                const select = document.getElementById('modelSelect');
+                select.innerHTML = '';
+
+                if (!data.online || allModelsData.length === 0) {
+                    select.innerHTML = '<option value="">سرور LM Studio در دسترس نیست</option>';
+                    return;
+                }
+
+                allModelsData.forEach(m => {
+                    const opt = document.createElement('option');
+                    opt.value = m.id;
+                    opt.innerText = `${m.has_vision ? '👁️ ' : ''}${m.has_thinking ? '🧠 ' : ''}${m.name}`;
+                    if (m.id === data.current_model) {
+                        opt.selected = true;
+                    }
+                    select.appendChild(opt);
+                });
+
+                document.getElementById('useVisionToggle').checked = !!data.use_vision;
+                onModelSelectChange();
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        function onModelSelectChange() {
+            const select = document.getElementById('modelSelect');
+            const selectedId = select.value;
+            const modelObj = allModelsData.find(m => m.id === selectedId);
+            const container = document.getElementById('modelBadgesContainer');
+            container.innerHTML = '';
+
+            if (!modelObj) {
+                container.innerHTML = '<span class="text-xs text-slate-400">اطلاعاتی یافت نشد</span>';
+                return;
+            }
+
+            modelObj.badges.forEach(b => {
+                const badgeEl = document.createElement('span');
+                badgeEl.className = `text-[11px] font-bold px-2.5 py-1 rounded-lg border bg-${b.color}-50 text-${b.color}-800 border-${b.color}-200 flex items-center gap-1`;
+                badgeEl.innerText = `${b.icon} ${b.label}`;
+                container.appendChild(badgeEl);
+            });
+
+            // Auto-recommend vision toggle if model has vision
+            if (modelObj.has_vision) {
+                document.getElementById('useVisionToggle').checked = true;
+            }
+        }
+
+        async function saveModelSelection() {
+            const select = document.getElementById('modelSelect');
+            const selectedId = select.value;
+            const useVision = document.getElementById('useVisionToggle').checked;
+
+            if (!selectedId) {
+                showToast("لطفاً یک مدل معتبر انتخاب کنید", true);
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/ai/select-model', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ model_name: selectedId, use_vision: useVision })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    showToast(`مدل ${selectedId} با موفقیت اعمال شد.`);
+                    fetchSystemStatus();
+                } else {
+                    showToast("خطا در ذخیره مدل", true);
+                }
+            } catch (e) {
+                showToast("خطا در ارتباط با سرور", true);
+            }
+        }
+
+        async function runModelBenchmark() {
+            const btn = document.getElementById('testModelBtn');
+            const box = document.getElementById('benchmarkResultBox');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="inline-block animate-spin mr-1">⏳</span> در حال سنجش مدل...';
+
+            try {
+                const res = await fetch('/api/ai/test-model', { method: 'POST' });
+                const data = await res.json();
+                box.classList.remove('hidden');
+
+                if (data.success) {
+                    document.getElementById('benchModelName').innerText = data.model;
+                    document.getElementById('benchLatency').innerText = data.latency_ms;
+                    document.getElementById('benchContent').innerText = data.content || "(خروجی متنی در کادر استدلال)";
+                    
+                    const rDiv = document.getElementById('benchReasoningDiv');
+                    if (data.reasoning) {
+                        rDiv.classList.remove('hidden');
+                        document.getElementById('benchReasoning').innerText = data.reasoning;
+                    } else {
+                        rDiv.classList.add('hidden');
+                    }
+                    showToast(`پاسخ مدل در ${data.latency_ms} میلی‌ثانیه دریافت شد.`);
+                } else {
+                    document.getElementById('benchContent').innerText = `خطا: ${data.error}`;
+                    showToast("خطا در تست مدل هوش مصنوعی", true);
+                }
+            } catch (e) {
+                showToast("خطای سرور در تست مدل", true);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<span>⚡ تست سرعت و پاسخ مدل</span>';
+            }
+        }
+
+        // --- Tab 2: Live Ingestion & CV Queue ---
+        async function fetchPortalStats() {
+            try {
+                const res = await fetch('/api/sync/portal-stats');
+                const data = await res.json();
+                if (data.success && data.stats) {
+                    const s = data.stats;
+                    const elAll = document.getElementById('pStatAll');
+                    const elNotRev = document.getElementById('pStatNotReviewed');
+                    const elAwait = document.getElementById('pStatAwaitingFinal');
+                    const elApp = document.getElementById('pStatApproved');
+                    if (elAll) elAll.innerText = Number(s.All || 0).toLocaleString();
+                    if (elNotRev) elNotRev.innerText = Number(s.NotReviewed || 0).toLocaleString();
+                    if (elAwait) elAwait.innerText = Number(s.AwaitingFinalConfirmation || 0).toLocaleString();
+                    if (elApp) elApp.innerText = Number(s.AdminApproved || 0).toLocaleString();
+                }
+            } catch (e) {
+                console.error("Portal stats fetch error:", e);
+            }
+        }
+
+        async function runLiveCrawl() {
+            const limit = document.getElementById('crawlLimitSelect').value;
+            const statusSelect = document.getElementById('crawlStatusSelect');
+            const status = statusSelect ? statusSelect.value : 'AUTO';
+            const btn = document.getElementById('startCrawlBtn');
+            const originalHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<span class="inline-block animate-spin mr-1">⏳</span> مرحله ۱: دریافت سریع مشخصات و دانلود PDF...';
+
+            showToast(`مرحله ۱: دریافت فوری ${limit} رزومه از پرتال...`);
+            try {
+                const res = await fetch(`/api/sync/unreviewed?limit=${limit}&status=${status}`, { method: 'POST' });
+                const data = await res.json();
+                if (res.ok) {
+                    if (data.indexed_count === 0) {
+                        showToast(data.message, true);
+                    } else {
+                        showToast(data.message);
+                    }
+                    await loadCvs();
+                    await fetchSystemStatus();
+                    await pollQueueStatus();
+                    await fetchPortalStats();
+                } else {
+                    showToast(data.detail || "خطا در خزش رزومه‌ها", true);
+                }
+            } catch (e) {
+                showToast("خطا در اتصال به وب‌سرویس خزش", true);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+                fetchLogs();
+            }
+        }
+
+        // --- AI Queue Management ---
+        let lastQueueWaitingCount = null;
+
+        async function pollQueueStatus() {
+            try {
+                const res = await fetch('/api/ai/queue/status');
+                if (!res.ok) return;
+                const q = await res.json();
+
+                const badge = document.getElementById('queueStatusBadge');
+                const pulse = document.getElementById('queuePulseDot');
+                const info = document.getElementById('queueCurrentInfo');
+                const summary = document.getElementById('queueCountSummary');
+                const progress = document.getElementById('queueProgressBar');
+
+                // Update waiting stat badge
+                const waitEl = document.getElementById('statWaitingAi');
+                if (waitEl) waitEl.innerText = q.waiting_count;
+                const readyEl = document.getElementById('statReadyReview');
+                if (readyEl) readyEl.innerText = q.ready_count;
+
+                // Status & Controls
+                if (q.is_paused) {
+                    badge.className = "text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-950 text-amber-300 border border-amber-800";
+                    badge.innerText = "متوقف شده";
+                    pulse.className = "w-3 h-3 rounded-full bg-amber-500";
+                } else if (q.current_cv_id || q.waiting_count > 0) {
+                    badge.className = "text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-950 text-indigo-300 border border-indigo-800";
+                    badge.innerText = "در حال پردازش";
+                    pulse.className = "w-3 h-3 rounded-full bg-indigo-400 animate-ping";
+                } else {
+                    badge.className = "text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-800";
+                    badge.innerText = "آماده (تکمیل)";
+                    pulse.className = "w-3 h-3 rounded-full bg-emerald-500";
+                }
+
+                if (q.current_cv_id) {
+                    info.innerHTML = `<span class="inline-block animate-spin mr-1">⏳</span> در حال تحلیل: <b class="text-indigo-300">#${q.current_cv_id} (${q.current_applicant_name || 'کارجو'})</b> با مدل فعال (مهلت تا ۵ دقیقه)...`;
+                } else if (q.waiting_count > 0) {
+                    info.innerHTML = `در صف انتظار: <b class="text-amber-400">${q.waiting_count} رزومه</b> منتظر پردازش مدل...`;
+                } else {
+                    info.innerHTML = `<span class="text-emerald-400">✓ تمام رزومه‌ها با موفقیت تحلیل شدند و آماده بررسی در استودیو هستند.</span>`;
+                }
+
+                summary.innerText = `${q.waiting_count} در صف / ${q.ready_count} آماده ممیزی`;
+
+                // Progress Bar calculation
+                const total = (q.waiting_count + (q.current_cv_id ? 1 : 0) + q.ready_count) || 1;
+                const pct = Math.min(100, Math.round((q.ready_count / total) * 100));
+                progress.style.width = `${pct}%`;
+
+                // If queue status changed, reload CVs list dynamically
+                if (lastQueueWaitingCount !== null && lastQueueWaitingCount !== q.waiting_count) {
+                    loadCvs();
+                }
+                lastQueueWaitingCount = q.waiting_count;
+            } catch (e) {
+                console.error("Queue poll error:", e);
+            }
+        }
+
+        async function toggleQueueRun(start) {
+            const endpoint = start ? '/api/ai/queue/start' : '/api/ai/queue/pause';
+            try {
+                const res = await fetch(endpoint, { method: 'POST' });
+                const data = await res.json();
+                showToast(data.message);
+                pollQueueStatus();
+            } catch (e) {
+                showToast("خطا در تغییر وضعیت صف", true);
+            }
+        }
+
+        async function confirmResetDemo() {
+            if (!confirm("⚠️ توجه: تمام رزومه‌های دانلود شده موقت پاک می‌شوند و سیستم جهت ارائه تمیز و زنده به کارفرما به وضعیت اولیه بازنشانی می‌شود. آیا ادامه می‌دهید؟")) {
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/system/reset-demo', { method: 'POST' });
+                const data = await res.json();
+                if (data.success) {
+                    showToast(data.message);
+                    currentCvId = null;
+                    loadCvs();
+                    fetchSystemStatus();
+                    pollQueueStatus();
+                    fetchLogs();
+                } else {
+                    showToast("خطا در ریست دمو", true);
+                }
+            } catch (e) {
+                showToast("خطا در ارسال درخواست ریست دمو", true);
+            }
+        }
+
+        async function loadCvs() {
+            try {
+                const res = await fetch('/api/cvs?limit=100');
+                allCvsData = await res.json();
+                
+                // Update counts
+                document.getElementById('diffQueueCount').innerText = `(${allCvsData.length} مورد)`;
+                document.getElementById('resumesTableCount').innerText = `${allCvsData.length} مورد`;
+
+                // Render Table in Tab 2
+                renderResumesTable();
+
+                // Render Sidebar Queue in Tab 3
+                renderDiffQueue();
+
+                // Auto-select first CV if none selected
+                if (!currentCvId && allCvsData.length > 0) {
+                    selectCv(allCvsData[0].cv_id);
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        let currentPdfViewType = 'auto';
+
+        function renderResumesTable() {
+            const tbody = document.getElementById('resumesTableBody');
+            if (allCvsData.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="text-center py-8 text-slate-400">هیچ رزومه‌ای در سیستم نیست. روی دکمه خزش زنده کلیک کنید.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = allCvsData.map(c => {
+                const isToy = c.is_test_sandbox;
+                let docTypeBadge = '';
+                let statusBadge = '';
+                let conflictBadge = '';
+                let actionBtn = '';
+
+                // Document type badge
+                if (c.has_personal_cv) {
+                    docTypeBadge = `<span class="bg-emerald-100 text-emerald-900 border border-emerald-300 px-2 py-0.5 rounded-full font-bold text-[10px] flex items-center gap-1 w-max">📑 رزومه شخصی (${c.personal_filename || 'PDF'})</span>`;
+                } else {
+                    docTypeBadge = `<span class="bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded-full font-bold text-[10px] flex items-center gap-1 w-max">📄 صرفاً فرم سایت</span>`;
+                }
+
+                // Processing status badge
+                if (c.pipeline_status === 'DOWNLOADED_WAITING_AI') {
+                    statusBadge = '<span class="bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded-full font-bold text-[10px] flex items-center gap-1 w-max"><span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>در صف هوش مصنوعی</span>';
+                    actionBtn = `
+                        <button onclick="goToCvDiff('${c.cv_id}', true)" class="text-indigo-700 hover:text-indigo-900 font-bold bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 rounded-lg border border-indigo-200 transition text-[11px] flex items-center gap-1 mx-auto">
+                            <span>تحلیل فوری ⚡</span>
+                        </button>
+                    `;
+                } else if (c.pipeline_status === 'AI_PROCESSING') {
+                    statusBadge = '<span class="bg-indigo-100 text-indigo-900 border border-indigo-300 px-2 py-0.5 rounded-full font-bold text-[10px] flex items-center gap-1 w-max"><span class="inline-block animate-spin">⏳</span>در حال تحلیل با مدل...</span>';
+                    actionBtn = `
+                        <button onclick="goToCvDiff('${c.cv_id}')" class="text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] mx-auto">
+                            مشاهده پیش‌نمایش
+                        </button>
+                    `;
+                } else {
+                    if (!c.has_personal_cv) {
+                        statusBadge = '<span class="bg-teal-100 text-teal-900 border border-teal-300 px-2 py-0.5 rounded-full font-bold text-[10px] flex items-center gap-1 w-max">✓ ثبت مستقیم در پرتال</span>';
+                    } else {
+                        statusBadge = '<span class="bg-emerald-100 text-emerald-900 border border-emerald-300 px-2 py-0.5 rounded-full font-bold text-[10px] flex items-center gap-1 w-max">✓ تحلیل هوش تکمیل و آماده</span>';
+                    }
+                    actionBtn = `
+                        <button onclick="goToCvDiff('${c.cv_id}')" class="text-teal-700 hover:text-teal-900 font-bold bg-teal-50 hover:bg-teal-100 px-3 py-1 rounded-lg border border-teal-200 transition text-[11px] mx-auto">
+                            ممیزی در استودیو ➔
+                        </button>
+                    `;
+                }
+
+                // Conflict summary
+                if (!c.has_personal_cv) {
+                    conflictBadge = '<span class="text-slate-400 font-semibold text-[11px]">بدون مغایرت (فرم مستقیم)</span>';
+                } else {
+                    conflictBadge = `<span class="text-rose-600 font-bold">${c.conflict_count} مغایرت</span> / <span class="text-teal-600 font-semibold">${c.auto_filled_count} تکمیل خودکار</span>`;
+                }
+
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="py-3 px-4 font-mono font-bold text-slate-700">#${c.cv_id}</td>
+                        <td class="py-3 px-4 font-semibold text-slate-800">${c.applicant_name || 'نامشخص'}</td>
+                        <td class="py-3 px-4">${docTypeBadge}</td>
+                        <td class="py-3 px-4">
+                            ${isToy ? '<span class="bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-full text-[10px] font-bold">ساندباکس تستی</span>' : '<span class="bg-teal-100 text-teal-800 px-2 py-0.5 rounded-full text-[10px] font-bold">کارجوی زنده سایت</span>'}
+                        </td>
+                        <td class="py-3 px-4">${statusBadge}</td>
+                        <td class="py-3 px-4">${conflictBadge}</td>
+                        <td class="py-3 px-4 text-center">
+                            ${actionBtn}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function goToCvDiff(cvId, autoTriggerAnalyze = false) {
+            switchTab('tab-diff');
+            selectCv(cvId);
+            if (autoTriggerAnalyze) {
+                setTimeout(() => {
+                    triggerReanalyze();
+                }, 400);
+            }
+        }
+
+        function renderDiffQueue() {
+            const list = document.getElementById('cvQueueList');
+            if (allCvsData.length === 0) {
+                list.innerHTML = '<div class="text-center py-8 text-xs text-slate-400">رزومه‌ای یافت نشد.</div>';
+                return;
+            }
+
+            list.innerHTML = allCvsData.map(c => {
+                const isSelected = (c.cv_id === currentCvId);
+                const isToy = c.is_test_sandbox;
+                const isWaiting = (c.pipeline_status === 'DOWNLOADED_WAITING_AI');
+                const isProcessing = (c.pipeline_status === 'AI_PROCESSING');
+
+                let badge = isToy ? '<span class="text-[9px] bg-indigo-100 text-indigo-800 px-1.5 py-0.2 rounded font-bold">ساندباکس</span>' : '<span class="text-[9px] bg-teal-100 text-teal-800 px-1.5 py-0.2 rounded font-bold">زنده</span>';
+
+                let queueBadge = '';
+                if (isWaiting) {
+                    queueBadge = '<span class="text-[9px] text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">⏳ در صف هوش</span>';
+                } else if (isProcessing) {
+                    queueBadge = '<span class="text-[9px] text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200">🧠 در حال تحلیل</span>';
+                } else if (!c.has_personal_cv) {
+                    queueBadge = '<span class="text-[9px] text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">📄 فرم سایت</span>';
+                } else {
+                    queueBadge = '<span class="text-[9px] text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">✓ رزومه شخصی</span>';
+                }
+
+                return `
+                    <div onclick="selectCv('${c.cv_id}')" class="p-3 rounded-xl cursor-pointer transition border ${isSelected ? 'bg-teal-50 border-teal-500 shadow-sm' : 'bg-white border-slate-200 hover:border-slate-300'}">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="font-mono text-xs font-bold text-slate-700">#${c.cv_id}</span>
+                            <div class="flex items-center gap-1">
+                                ${queueBadge}
+                                ${badge}
+                            </div>
+                        </div>
+                        <div class="font-bold text-xs text-slate-800 truncate mb-1">${c.applicant_name || 'کارجو'}</div>
+                        <div class="flex items-center justify-between text-[10px] text-slate-500">
+                            <span>مغایرت: <b class="text-rose-600">${c.conflict_count}</b></span>
+                            <span>تکمیل: <b class="text-teal-600">${c.auto_filled_count}</b></span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function switchPdfView(viewType) {
+            if (!currentCvId) return;
+            const currentRec = allCvsData.find(c => String(c.cv_id) === String(currentCvId));
+            if (viewType === 'personal' && currentRec && !currentRec.has_personal_cv) {
+                showToast("این کارجو فایل شخصی آپلود نکرده و صرفاً فرم اطلاعات سایت را تکمیل نموده است.", true);
+                return;
+            }
+
+            currentPdfViewType = viewType;
+            const iframe = document.getElementById('pdfViewerFrame');
+            const dlLink = document.getElementById('downloadPdfLink');
+            const tabPers = document.getElementById('pdfTabPersonal');
+            const tabOil = document.getElementById('pdfTabOiljob');
+            const noticeText = document.getElementById('pdfNoticeText');
+
+            iframe.src = `/api/cvs/${currentCvId}/pdf?view_type=${viewType}`;
+            dlLink.href = `/api/cvs/${currentCvId}/pdf?view_type=${viewType}`;
+
+            if (viewType === 'personal') {
+                tabPers.className = "px-2.5 py-1 rounded-md text-[11px] font-bold bg-teal-600 text-white transition";
+                tabOil.className = "px-2.5 py-1 rounded-md text-[11px] font-bold text-slate-300 hover:bg-slate-800 transition";
+                noticeText.innerHTML = `<span class="text-emerald-400 font-bold">📑 منبع رفرنس هوش مصنوعی:</span> فایل شخصی آپلودشده کارجو (${currentRec ? currentRec.personal_filename || 'PDF' : ''})`;
+            } else {
+                tabPers.className = "px-2.5 py-1 rounded-md text-[11px] font-bold text-slate-300 hover:bg-slate-800 transition" + (currentRec && !currentRec.has_personal_cv ? " opacity-40 cursor-not-allowed" : "");
+                tabOil.className = "px-2.5 py-1 rounded-md text-[11px] font-bold bg-teal-600 text-white transition";
+                if (currentRec && !currentRec.has_personal_cv) {
+                    noticeText.innerHTML = `<span class="text-amber-400 font-bold">⚠️ گزارش سیستمی اویل‌جاب:</span> کارجو فاقد فایل شخصی است؛ این گزارش خروجی دیتابیس است و به هوش ارسال نمی‌شود.`;
+                } else {
+                    noticeText.innerHTML = `<span class="text-amber-400 font-semibold">ℹ️ گزارش سیستمی اویل‌جاب:</span> خروجی ساختاری پرتال (جهت مشاهده و آرشیو - رفرنس هوش نیست)`;
+                }
+            }
+        }
+
+        // --- Tab 3: Diff Studio Interaction ---
+        async function selectCv(cvId) {
+            currentCvId = cvId;
+            renderDiffQueue();
+
+            try {
+                const res = await fetch(`/api/cvs/${cvId}`);
+                if (!res.ok) throw new Error("CV not found");
+                const data = await res.json();
+                const rec = data.record;
+
+                document.getElementById('currentCandidateName').innerText = rec.applicant_name || `کارجو #${rec.cv_id}`;
+                document.getElementById('currentCvIdBadge').innerText = `شناسه: #${rec.cv_id} | ${rec.is_test_sandbox ? 'ساندباکس تستی' : 'کارجوی واقعی سایت'}`;
+
+                // Candidate doc type badge
+                const docBadge = document.getElementById('candidateDocTypeBadge');
+                if (docBadge) {
+                    docBadge.classList.remove('hidden');
+                    if (rec.has_personal_cv) {
+                        docBadge.className = "text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300";
+                        docBadge.innerText = `📑 دارای رزومه شخصی (${rec.personal_filename || 'PDF'})`;
+                    } else {
+                        docBadge.className = "text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300";
+                        docBadge.innerText = "📄 ثبت مستقیم در پرتال (فاقد رزومه شخصی)";
+                    }
+                }
+
+                // Configure Re-analyze Button
+                const reanalyzeBtn = document.getElementById('reanalyzeBtn');
+                if (reanalyzeBtn) {
+                    if (!rec.has_personal_cv) {
+                        reanalyzeBtn.title = "این کارجو فایل رزومه پیوست نکرده است؛ لذا استخراج هوش مصنوعی برای جلوگیری از مقایسه سایت با خود غیرفعال است.";
+                        reanalyzeBtn.classList.add('opacity-50');
+                    } else {
+                        reanalyzeBtn.title = "تحلیل مجدد فایل رزومه شخصی با مدل هوش مصنوعی انتخاب‌شده";
+                        reanalyzeBtn.classList.remove('opacity-50');
+                    }
+                }
+
+                // Configure PDF Viewer tabs and default
+                const tabPers = document.getElementById('pdfTabPersonal');
+                const placeholder = document.getElementById('pdfViewerPlaceholder');
+
+                if (rec.has_personal_cv) {
+                    tabPers.classList.remove('opacity-40', 'cursor-not-allowed');
+                    tabPers.title = "نمایش فایل رزومه آپلود شده توسط کاربر";
+                    switchPdfView('personal');
+                } else {
+                    tabPers.classList.add('opacity-40', 'cursor-not-allowed');
+                    tabPers.title = "این کارجو فایل شخصی پیوست نکرده است";
+                    switchPdfView('oiljob');
+                }
+
+                placeholder.classList.add('hidden');
+
+                // Render Diff Cards with all canonical fields grouped by category!
+                renderDiffCards(data.mappings || [], rec);
+            } catch (e) {
+                console.error(e);
+                showToast("خطا در بارگذاری اطلاعات کارجو", true);
+            }
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            const map = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            };
+            return String(text).replace(/[&<>"']/g, m => map[m]);
+        }
+
+        function renderDiffCards(mappings, rec) {
+            const container = document.getElementById('diffFieldsContainer');
+            if (!mappings || mappings.length === 0) {
+                container.innerHTML = '<div class="text-center py-12 text-slate-400">هیچ فیلدی برای این رزومه استخراج نشده است. روی «تحلیل مجدد با مدل فعال» کلیک کنید.</div>';
+                return;
+            }
+
+            const categoryMeta = [
+                { key: "اطلاعات فردی", title: "اطلاعات فردی و شناسنامه‌ای", icon: "👤" },
+                { key: "اطلاعات تماس", title: "اطلاعات تماس و نشانی", icon: "📞" },
+                { key: "شغل و انتظارات", title: "عنوان شغلی، سابقه و انتظارات حقوقی", icon: "💼" },
+                { key: "تحصیلات", title: "سوابق تحصیلی و مدارک دانشگاهی", icon: "🎓" },
+                { key: "سوابق کاری", title: "سوابق شغلی و تجربیات کاری", icon: "🏢" },
+                { key: "مهارت‌ها", title: "مهارت‌های تخصصی، زبان و نرم‌افزارها", icon: "⚡" },
+                { key: "دوره‌ها و گواهینامه‌ها", title: "دوره‌های آموزشی و گواهینامه‌ها", icon: "📜" },
+                { key: "خلاصه", title: "درباره من (بیوگرافی و توضیحات تکمیلی)", icon: "📝" },
+                { key: "عمومی", title: "سایر فیلدها", icon: "📋" }
+            ];
+
+            // Group mappings by category
+            const grouped = {};
+            mappings.forEach(m => {
+                const cat = m.category || "عمومی";
+                if (!grouped[cat]) grouped[cat] = [];
+                grouped[cat].push(m);
+            });
+
+            let html = '';
+
+            categoryMeta.forEach(catDef => {
+                const fields = grouped[catDef.key];
+                if (!fields || fields.length === 0) return;
+
+                html += `
+                    <div class="space-y-3 pt-2">
+                        <div class="sticky top-0 z-10 bg-slate-100/95 backdrop-blur-xs py-2 px-3 border-y border-slate-200 text-xs font-bold text-slate-700 flex items-center justify-between rounded-xl shadow-xs">
+                            <div class="flex items-center gap-2">
+                                <span>${catDef.icon}</span>
+                                <span>${catDef.title}</span>
+                            </div>
+                            <span class="text-[10px] bg-slate-200 text-slate-600 px-2.5 py-0.5 rounded-full font-mono">${fields.length} فیلد</span>
+                        </div>
+                        <div class="space-y-3">
+                `;
+
+                fields.forEach(m => {
+                    const hasPersonalCv = rec && rec.has_personal_cv;
+                    const isWaitingAi = (m.comparison_state === 'WAITING_AI');
+                    const isConflict = (m.comparison_state === 'CONFLICT_DETECTED');
+                    const isAutoFilled = (m.comparison_state === 'AUTO_FILLED_FROM_PDF');
+                    const isApproved = (m.comparison_state === 'RESOLVED_BY_OPERATOR');
+
+                    let badge = '';
+                    let borderClass = 'border-slate-200';
+                    let aiBoxBg = 'bg-slate-50';
+                    let aiBoxBorder = 'border-slate-200';
+                    let aiHeaderColor = 'text-slate-500';
+                    let aiHeaderTitle = 'بررسی هوش مصنوعی:';
+                    let aiTextColor = 'text-slate-800';
+                    let aiDisplay = '';
+                    let evidenceHtml = '';
+                    let actionButtonsHtml = '';
+
+                    const siteDisplay = (m.site_original_value && m.site_original_value.trim()) ?
+                        escapeHtml(m.site_original_value) :
+                        '<i class="text-slate-400 font-normal">خالی / تکمیل‌نشده در پرتال</i>';
+
+                    if (!hasPersonalCv) {
+                        // Applicant registered directly on site with NO personal CV
+                        badge = '<span class="text-[10px] bg-teal-100 text-teal-800 border border-teal-300 px-2 py-0.5 rounded font-bold">✓ ثبت مستقیم در سایت</span>';
+                        aiBoxBg = 'bg-teal-50/40';
+                        aiBoxBorder = 'border-teal-200';
+                        aiHeaderColor = 'text-teal-700';
+                        aiHeaderTitle = 'وضعیت تطبیق هوش مصنوعی:';
+                        aiTextColor = 'text-teal-900';
+                        aiDisplay = '<span class="text-teal-800 font-semibold">✓ ثبت مستقیم کارجو در فرم پرتال</span><br><span class="text-[11px] text-slate-500">کارجو صرفاً اطلاعات فرم سایت را پر کرده و فاقد رزومه شخصی آپلودشده است. جهت عدم مقایسه سایت با خود، پردازش مغایرت هوش مصنوعی غیرفعال شده است.</span>';
+                        evidenceHtml = `
+                            <div class="text-[11px] text-teal-700 bg-teal-50/60 p-2 rounded-lg border border-teal-200 flex items-center gap-1.5">
+                                <span class="w-1.5 h-1.5 rounded-full bg-teal-500"></span>
+                                <span>اطلاعات موجود در سایت به عنوان منبع نهایی معتبر در نظر گرفته می‌شود.</span>
+                            </div>
+                        `;
+                    } else if (isWaitingAi) {
+                        // Personal CV exists and waiting in AI queue
+                        badge = '<span class="text-[10px] bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded font-bold flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>در صف تحلیل هوش</span>';
+                        borderClass = 'border-amber-200 bg-amber-50/10';
+                        aiBoxBg = 'bg-amber-50/60';
+                        aiBoxBorder = 'border-amber-200';
+                        aiHeaderColor = 'text-amber-800';
+                        aiHeaderTitle = 'وضعیت پردازش هوش مصنوعی:';
+                        aiTextColor = 'text-amber-900';
+                        aiDisplay = `
+                            <div class="flex items-center gap-2 py-1 text-amber-900 font-semibold">
+                                <span class="inline-block animate-spin">⏳</span>
+                                <span>در حال تحلیل... مدل بینایی در حال استخراج از فایل رزومه شخصی (${escapeHtml(rec.personal_filename || 'PDF')}) است.</span>
+                            </div>
+                        `;
+                        evidenceHtml = `
+                            <div class="text-[11px] text-amber-800 bg-amber-50 p-2 rounded-lg border border-amber-200 flex items-center gap-1.5">
+                                <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+                                <span>فیلد سایت بلافاصله استخراج شده و نمایش داده شده است. وضعیت مغایرت به محض پردازش مدل در این کادر ظاهر می‌شود.</span>
+                            </div>
+                        `;
+                    } else if (isConflict) {
+                        // Conflict detected between personal CV and site
+                        badge = '<span class="text-[10px] bg-rose-100 text-rose-800 border border-rose-300 px-2 py-0.5 rounded font-bold">⚠️ مغایرت با فایل رزومه</span>';
+                        borderClass = 'border-rose-300 bg-rose-50/20';
+                        aiBoxBg = 'bg-rose-50/80';
+                        aiBoxBorder = 'border-rose-300';
+                        aiHeaderColor = 'text-rose-800';
+                        aiHeaderTitle = `استخراج هوش مصنوعی از فایل رزومه شخصی (اطمینان: ${Math.round(m.pdf_confidence * 100)}%):`;
+                        aiTextColor = 'text-rose-950 font-bold';
+                        aiDisplay = escapeHtml(m.pdf_extracted_value || 'یافت نشد');
+
+                        if (m.pdf_evidence_quote) {
+                            evidenceHtml = `
+                                <div class="text-[11px] text-rose-800 bg-rose-50 p-2.5 rounded-lg border border-rose-200">
+                                    <b>مستندات شناسایی‌شده در فایل PDF:</b> ${escapeHtml(m.pdf_evidence_quote)}
+                                </div>
+                            `;
+                        }
+
+                        actionButtonsHtml = `
+                            <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                                <button onclick="approveField('${m.field_key}', '${encodeURIComponent(m.pdf_extracted_value || '')}')" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-1.5 rounded-lg transition shadow-xs flex items-center gap-1">
+                                    <span>تایید مقدار رزومه شخصی (${escapeHtml(m.pdf_extracted_value || '')}) ✓</span>
+                                </button>
+                                <button onclick="approveField('${m.field_key}', '${encodeURIComponent(m.site_original_value || '')}')" class="text-xs bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-3 py-1.5 rounded-lg transition">
+                                    حفظ دیتای فعلی سایت
+                                </button>
+                            </div>
+                        `;
+                    } else if (isAutoFilled) {
+                        // Auto-filled recommendation from personal CV
+                        badge = '<span class="text-[10px] bg-teal-100 text-teal-800 border border-teal-300 px-2 py-0.5 rounded font-bold">✨ پیشنهاد تکمیل خودکار</span>';
+                        borderClass = 'border-teal-300 bg-teal-50/20';
+                        aiBoxBg = 'bg-teal-50/80';
+                        aiBoxBorder = 'border-teal-300';
+                        aiHeaderColor = 'text-teal-800';
+                        aiHeaderTitle = `پیشنهاد استخراج‌شده هوش مصنوعی (اطمینان: ${Math.round(m.pdf_confidence * 100)}%):`;
+                        aiTextColor = 'text-teal-950 font-bold';
+                        aiDisplay = escapeHtml(m.pdf_extracted_value || 'یافت نشد');
+
+                        if (m.pdf_evidence_quote) {
+                            evidenceHtml = `
+                                <div class="text-[11px] text-teal-800 bg-teal-50 p-2.5 rounded-lg border border-teal-200">
+                                    <b>مستندات شناسایی‌شده:</b> ${escapeHtml(m.pdf_evidence_quote)}
+                                </div>
+                            `;
+                        }
+
+                        actionButtonsHtml = `
+                            <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                                <button onclick="approveField('${m.field_key}', '${encodeURIComponent(m.pdf_extracted_value || '')}')" class="text-xs bg-teal-600 hover:bg-teal-700 text-white font-bold px-3 py-1.5 rounded-lg transition shadow-xs">
+                                    تایید و درج در فرم سایت ✓
+                                </button>
+                                <button onclick="approveField('${m.field_key}', '')" class="text-xs bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-3 py-1.5 rounded-lg transition">
+                                    رد پیشنهاد و خالی ماندن
+                                </button>
+                            </div>
+                        `;
+                    } else if (isApproved) {
+                        badge = '<span class="text-[10px] bg-emerald-100 text-emerald-800 border border-emerald-300 px-2 py-0.5 rounded font-bold">✓ تایید و تصویب شده</span>';
+                        borderClass = 'border-emerald-300 bg-emerald-50/20';
+                        aiBoxBg = 'bg-emerald-50/80';
+                        aiBoxBorder = 'border-emerald-300';
+                        aiHeaderColor = 'text-emerald-800';
+                        aiHeaderTitle = 'مقدار تصویب‌شده نهایی توسط اپراتور:';
+                        aiTextColor = 'text-emerald-950 font-bold';
+                        aiDisplay = escapeHtml(m.final_approved_value || m.site_original_value || '');
+                    } else {
+                        // Matched / Keep Site
+                        badge = '<span class="text-[10px] bg-slate-100 text-slate-700 border border-slate-200 px-2 py-0.5 rounded font-bold">✓ تطابق کامل با رزومه</span>';
+                        borderClass = 'border-slate-200';
+                        aiBoxBg = 'bg-slate-50';
+                        aiBoxBorder = 'border-slate-200';
+                        aiHeaderColor = 'text-slate-600';
+                        aiHeaderTitle = 'بررسی تطبیق با رزومه شخصی:';
+                        aiTextColor = 'text-slate-700';
+                        aiDisplay = 'اطلاعات فرم سایت کاملاً با فایل رزومه شخصی همخوانی دارد.';
+
+                        if (m.pdf_evidence_quote) {
+                            evidenceHtml = `
+                                <div class="text-[11px] text-slate-500 bg-slate-50 p-2 rounded-lg border border-slate-200">
+                                    <b>مستندات:</b> ${escapeHtml(m.pdf_evidence_quote)}
+                                </div>
+                            `;
+                        }
+                    }
+
+                    html += `
+                        <div class="bg-white border ${borderClass} rounded-2xl p-4 shadow-xs space-y-3">
+                            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                                <span class="font-bold text-xs text-slate-800">${escapeHtml(m.field_label_fa)} <span class="text-[10px] text-slate-400 font-mono">(${escapeHtml(m.field_key)})</span></span>
+                                ${badge}
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                                <!-- Site Value (Right Column - ALWAYS VISIBLE!) -->
+                                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                                    <span class="text-[10px] text-slate-500 font-bold block mb-1">اطلاعات موجود در پرتال سایت:</span>
+                                    <div class="font-medium text-slate-800 whitespace-pre-wrap leading-relaxed">${siteDisplay}</div>
+                                </div>
+
+                                <!-- AI Left Column -->
+                                <div class="${aiBoxBg} p-3 rounded-xl border ${aiBoxBorder}">
+                                    <span class="text-[10px] ${aiHeaderColor} font-bold block mb-1">${aiHeaderTitle}</span>
+                                    <div class="font-medium ${aiTextColor} whitespace-pre-wrap leading-relaxed">${aiDisplay}</div>
+                                </div>
+                            </div>
+
+                            ${evidenceHtml}
+                            ${actionButtonsHtml}
+                        </div>
+                    `;
+                });
+
+                html += `
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+        }
+
+        async function approveField(fieldKey, encodedValue) {
+            const val = decodeURIComponent(encodedValue);
+            try {
+                const res = await fetch(`/api/cvs/${currentCvId}/approve`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ field_key: fieldKey, approved_value: val })
+                });
+                if (res.ok) {
+                    showToast(`فیلد ${fieldKey} تایید شد.`);
+                    selectCv(currentCvId);
+                    fetchLogs();
+                } else {
+                    showToast("خطا در تایید فیلد", true);
+                }
+            } catch (e) {
+                showToast("خطا در اتصال به سرور", true);
+            }
+        }
+
+        async function triggerReanalyze() {
+            if (!currentCvId) {
+                showToast("ابتدا یک کارجو را انتخاب کنید", true);
+                return;
+            }
+            const currentRec = allCvsData.find(c => String(c.cv_id) === String(currentCvId));
+            if (currentRec && !currentRec.has_personal_cv) {
+                showToast("این کارجو فاقد فایل رزومه شخصی است. استخراج هوش مصنوعی برای جلوگیری از مقایسه سایت با خود غیرفعال است.", true);
+                return;
+            }
+
+            const btn = document.getElementById('reanalyzeBtn');
+            const originalHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<span class="inline-block animate-spin mr-1">⏳</span> در حال استخراج و تحلیل...';
+
+            showToast(`شروع استخراج هوش مصنوعی با مدل فعال برای رزومه شخصی #${currentCvId}...`);
+            try {
+                const res = await fetch(`/api/cvs/${currentCvId}/analyze`, { method: 'POST' });
+                const data = await res.json();
+                if (res.ok) {
+                    showToast("تحلیل هوش مصنوعی و تطبیق با موفقیت پایان یافت.");
+                    selectCv(currentCvId);
+                    loadCvs();
+                } else {
+                    showToast(data.detail || "خطا در استخراج هوش مصنوعی", true);
+                }
+            } catch (e) {
+                showToast("خطا در برقراری ارتباط با وب‌سرور", true);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+                fetchLogs();
+            }
+        }
+
+        // --- Tab 4: Security Tests & Audit Logs ---
+        async function testSecurityRealCV() {
+            const resEl = document.getElementById('realSecResult');
+            resEl.innerText = "در حال ارسال درخواست تست...";
+            try {
+                const res = await fetch('/api/cvs/127107/inject', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ dry_run: false })
+                });
+                if (res.status === 403) {
+                    const data = await res.json();
+                    resEl.innerHTML = `<span class="text-rose-600 font-bold">✓ پروتکل ایمنی با موفقیت واکنش نشان داد (HTTP 403 Forbidden):</span><br>${data.detail}`;
+                    showToast("سد قرنطینه فعال است: رزومه واقعی محافظت شد.");
+                } else {
+                    resEl.innerText = `کد پاسخ: ${res.status}`;
+                }
+            } catch (e) {
+                resEl.innerText = `خطا: ${e}`;
+            }
+        }
+
+        async function testSecuritySandboxCV() {
+            const resEl = document.getElementById('sandboxSecResult');
+            resEl.innerText = "در حال اجرای شبیه‌ساز تزریق Dry-Run...";
+            try {
+                const res = await fetch('/api/cvs/999001/inject', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ dry_run: true })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    resEl.innerHTML = `<span class="text-emerald-700 font-bold">✓ تزریق شبیه‌سازی شده Dry-Run با کادر سبز انجام شد:</span> ${data.message}`;
+                    showToast("شبیه‌سازی ساندباکس با موفقیت پایان یافت.");
+                } else {
+                    resEl.innerText = `خطا: ${data.detail}`;
+                }
+            } catch (e) {
+                resEl.innerText = `خطا: ${e}`;
+            }
+        }
+
+        async function fetchAuditLogs() {
+            try {
+                const res = await fetch('/api/audit?limit=25');
+                const logs = await res.json();
+                const tbody = document.getElementById('auditTableBody');
+
+                if (logs.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="text-center py-6 text-slate-400">هیچ واقعه ممیزی ثبت نشده است.</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = logs.map(l => `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-2.5 px-4 font-bold text-slate-600">#${l.log_id}</td>
+                        <td class="py-2.5 px-4 text-slate-400">${l.created_at ? l.created_at.split('T')[1].slice(0, 8) : '-'}</td>
+                        <td class="py-2.5 px-4 font-bold text-indigo-700">${l.action_type}</td>
+                        <td class="py-2.5 px-4 text-slate-700 font-bold">${l.cv_id ? '#' + l.cv_id : '-'}</td>
+                        <td class="py-2.5 px-4"><span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-bold">${l.status}</span></td>
+                        <td class="py-2.5 px-4 text-slate-500 truncate max-w-xs">${l.details ? JSON.stringify(l.details) : '-'}</td>
+                    </tr>
+                `).join('');
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        // --- Live Console Logic ---
+        function toggleConsole() {
+            isConsoleOpen = !isConsoleOpen;
+            const container = document.getElementById('consoleContainer');
+            const toggleIcon = document.getElementById('consoleToggleIcon');
+            if (isConsoleOpen) {
+                container.style.height = '240px';
+                toggleIcon.innerText = '▼ بستن کنسول';
+                fetchLogs();
+            } else {
+                container.style.height = '42px';
+                toggleIcon.innerText = '▲ باز کردن کنسول';
+            }
+        }
+
+        function setLogFilter(filter) {
+            currentLogFilter = filter;
+            ['ALL', 'ERROR', 'WARNING', 'INFO'].forEach(f => {
+                const b = document.getElementById('filterBtn' + f);
+                if (f === filter) {
+                    b.className = 'log-filter-btn px-2 py-0.5 rounded bg-teal-600 text-white text-[10px] font-bold';
+                } else {
+                    b.className = 'log-filter-btn px-2 py-0.5 rounded bg-slate-800 text-slate-300 hover:bg-slate-700 text-[10px]';
+                }
+            });
+            renderLogs();
+        }
+
+        async function fetchLogs() {
+            try {
+                const res = await fetch('/api/logs?limit=100');
+                allLogs = await res.json();
+                renderLogs();
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        function renderLogs() {
+            const list = document.getElementById('consoleLogList');
+            const filtered = (currentLogFilter === 'ALL') ? allLogs : allLogs.filter(l => l.level === currentLogFilter);
+
+            document.getElementById('logTotalBadge').innerText = `${allLogs.length} لاگ`;
+
+            const errorCount = allLogs.filter(l => l.level === 'ERROR').length;
+            const errBadge = document.getElementById('logErrorCountBadge');
+            if (errorCount > 0) {
+                errBadge.classList.remove('hidden');
+                errBadge.innerText = `${errorCount} خطا`;
+            } else {
+                errBadge.classList.add('hidden');
+            }
+
+            if (allLogs.length > 0) {
+                const last = allLogs[allLogs.length - 1];
+                document.getElementById('lastLogSnippet').innerText = `[${last.timestamp}] [${last.level}] ${last.message}`;
+            }
+
+            if (filtered.length === 0) {
+                list.innerHTML = '<div class="text-slate-600 py-4 text-center">رخدادی با این فیلتر ثبت نشده است.</div>';
+                return;
+            }
+
+            list.innerHTML = filtered.map(l => {
+                let colorClass = 'text-sky-300';
+                let tagClass = 'bg-sky-950 text-sky-400 border border-sky-800';
+                if (l.level === 'ERROR') {
+                    colorClass = 'text-rose-300 font-bold';
+                    tagClass = 'bg-rose-950 text-rose-300 border border-rose-800';
+                } else if (l.level === 'WARNING') {
+                    colorClass = 'text-amber-300';
+                    tagClass = 'bg-amber-950 text-amber-300 border border-amber-800';
+                } else if (l.level === 'SUCCESS') {
+                    colorClass = 'text-emerald-300';
+                    tagClass = 'bg-emerald-950 text-emerald-300 border border-emerald-800';
+                }
+
+                return `
+                    <div class="py-1 px-2 rounded hover:bg-slate-900/80 flex items-start gap-2 border-b border-slate-900/50">
+                        <span class="text-slate-500 shrink-0 font-mono text-[10px]">${l.timestamp}</span>
+                        <span class="px-1.5 py-0.2 rounded text-[10px] font-mono shrink-0 ${tagClass}">${l.level}</span>
+                        <span class="text-slate-400 shrink-0 font-mono text-[10px]">[${l.module}]</span>
+                        <span class="${colorClass} flex-1 break-all">${l.message}</span>
+                    </div>
+                `;
+            }).join('');
+
+            list.scrollTop = list.scrollHeight;
+        }
+
+        // --- Application Bootstrap ---
+        window.addEventListener('DOMContentLoaded', async () => {
+            await fetchSystemStatus();
+            await fetchPortalStats();
+            await loadAiModels();
+            await loadCvs();
+            await pollQueueStatus();
+            await fetchLogs();
+            setInterval(fetchLogs, 3000);
+            setInterval(pollQueueStatus, 2500);
+            setInterval(fetchPortalStats, 10000);
+        });
+    </script>
+</body>
+</html>

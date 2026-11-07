@@ -1,0 +1,2033 @@
+[
+  {
+    "url": "https://api.iranoiljob.com/api/fa/JobVacancyAd?page=1&pageSize=10&Status=10&SortDirection=desc",
+    "data": {
+      "data": {
+        "result": [
+          {
+            "id": 14051,
+            "disabled": false,
+            "code": 0,
+            "title": "کارشناس ارشد بهره برداری نفت و گاز",
+            "createdDate": "2026-10-30T21:09:33.800295",
+            "occupationId": 47488,
+            "occupationTitle": "کارشناس ارشد بهره برداری نفت و گاز",
+            "minExperiances": 0,
+            "stateId": 1013,
+            "stateTitle": "خوزستان",
+            "cityId": 1435,
+            "cityTitle": "اهواز",
+            "jobType": 10,
+            "status": 10,
+            "experienceFrom": 0,
+            "experienceTo": 10,
+            "submitedResume": false,
+            "company": {
+              "id": 138384,
+              "title": "شرکت نفت و گاز پتروسینا آریا",
+              "logo": "companydocs/petrosinaaryaoil&gasco/companylogo_d1928e33-10b3-4f1a-9fc1-28c0c9c0476e.jpg"
+            },
+            "jobVacancyAdRate": {
+              "rate": 0,
+              "isBookmarked": true,
+              "isBlocked": false
+            },
+            "expirtyDate": "2026-12-29T08:30:00"
+          },
+          {
+            "id": 14050,
+            "disabled": false,
+            "code": 0,
+            "title": "کارشناس مالی و حسابداری",
+            "createdDate": "2026-10-28T18:13:59.130865",
+            "occupationId": 14229,
+            "occupationTitle": "کارشناس مالی و حسابداری",
+            "minExperiances": 0,
+            "stateId": 1008,
+            "stateTitle": "تهران",
+            "cityId": 1262,
+            "cityTitle": "تهران",
+            "jobType": 10,
+            "status": 10,
+            "experienceFrom": 0,
+            "experienceTo": 5,
+            "submitedResume": false,
+            "company": {
+              "id": 138361,
+              "title": "شرکت پتروجم دکاموند",
+              "logo": "companydocs/petromound/companylogo_26938b29-6a6f-4fe6-b42c-f1ca387aa06a.png"
+            },
+            "jobVacancyAdRate": null,
+            "expirtyDate": "2026-11-27T18:13:59.134182"
+          },
+          {
+            "id": 14049,
+            "disabled": false,
+            "code": 0,
+            "title": "کارشناس ارشد سیالات حفاری _ گل شناس شبکار",
+            "createdDate": "2026-10-28T15:30:10.470688",
+            "occupationId": 47435,
+            "occupationTitle": "کارشناس ارشد سیالات حفاری(گل شناس شبکار)",
+            "minExperiances": 0,
+            "stateId": 1013,
+            "stateTitle": "خوزستان",
+            "cityId": 1435,
+            "cityTitle": "اهواز",
+            "jobType": 50,
+            "status": 10,
+            "experienceFrom": 0,
+            "experienceTo": 4,
+            "submitedResume": false,
+            "company": {
+              "id": 135871,
+              "title": "شرکت مهندسی و خدمات حفاری سروک کیش",
+              "logo": "companydocs/شرکت_مهندسی_و_خدمات_حفاری_سروک/751b502d-cbf5-40ae-b95d-8e19302be924.png"
+            },
+            "jobVacancyAdRate": {
+              "rate": 0,
+              "isBookmarked": true,
+              "isBlocked": false
+            },
+            "expirtyDate": "2026-12-27T08:30:00"
+          },
+          {
+            "id": 14048,
+            "disabled": false,
+            "code": 0,
+            "title": "چیف برق",
+            "createdDate": "2026-10-28T14:41:40.33409",
+            "occupationId": 39935,
+            "occupationTitle": "چیف برق",
+            "minExperiances": 0,
+            "stateId": 193,
+            "stateTitle": "نامشخص",
+            "cityId": 193,
+            "cityTitle": "نامشخص",
+            "jobType": 50,
+            "status": 10,
+            "experienceFrom": 0,
+            "experienceTo": 5,
+            "submitedResume": false,
+            "company": {
+              "id": 135891,
+              "title": "شرکت پترو گوهر فرا ساحل کیش",
+              "logo": "companydocs/company_135891/companylogo_5f5d7a69-8ef9-47e6-9d4a-5b080c6a42dd.jpeg"
+            },
+            "jobVacancyAdRate": {
+              "rate": 0,
+              "isBookmarked": true,
+              "isBlocked": false
+            },
+            "expirtyDate": "2026-12-27T14:41:40.337049"
+          },
+          {
+            "id": 14046,
+            "disabled": false,
+            "code": 0,
+            "title": "کارشناس ارشد سیال حفاری _ گل شناس روزکار",
+            "createdDate": "2026-10-28T14:05:15.230706",
+            "occupationId": 47432,
+            "occupationTitle": "کارشناس ارشد سیال حفاری( روزکار + شبکار)",
+            "minExperiances": 0,
+            "stateId": 1013,
+            "stateTitle": "خوزستان",
+            "cityId": 1435,
+            "cityTitle": "اهواز",
+            "jobType": 50,
+            "status": 10,
+            "experienceFrom": 0,
+            "experienceTo": 8,
+            "submitedResume": false,
+            "company": {
+              "id": 135871,
+              "title": "شرکت مهندسی و خدمات حفاری سروک کیش",
+              "logo": "companydocs/شرکت_مهندسی_و_خدمات_حفاری_سروک/751b502d-cbf5-40ae-b95d-8e19302be924.png"
+            },
+            "jobVacancyAdRate": {
+              "rate": 0,
+              "isBookmarked": false,
+              "isBlocked": false
+            },
+            "expirtyDate": "2026-12-27T08:30:00"
+          },
+          {
+            "id": 14047,
+            "disabled": false,
+            "code": 0,
+            "title": "تکنسین برق _ ET",
+            "createdDate": "2026-10-28T14:27:31.747408",
+            "occupationId": 47433,
+            "occupationTitle": "تکنسین برق _ ET",
+            "minExperiances": 0,
+            "stateId": 193,
+            "stateTitle": "نامشخص",
+            "cityId": 193,
+            "cityTitle": "نامشخص",
+            "jobType": 50,
+            "status": 10,
+            "experienceFrom": 0,
+            "experienceTo": 5,
+            "submitedResume": false,
+            "company": {
+              "id": 135891,
+              "title": "شرکت پترو گوهر فرا ساحل کیش",
+              "logo": "companydocs/company_135891/companylogo_5f5d7a69-8ef9-47e6-9d4a-5b080c6a42dd.jpeg"
+            },
+            "jobVacancyAdRate": {
+              "rate": 0,
+              "isBookmarked": true,
+              "isBlocked": false
+            },
+            "expirtyDate": "2026-12-27T08:30:00"
+          },
+          {
+            "id": 14045,
+            "disabled": false,
+            "code": 0,
+            "title": " سوپروایزر پشتیبانی _ Logistics Supervisor",
+            "createdDate": "2026-10-28T10:44:21.140823",
+            "occupationId": 47428,
+            "occupationTitle": "Logistics Supervisor سوپروایزر پشتیبانی",
+            "minExperiances": 0,
+            "stateId": 1013,
+            "stateTitle": "خوزستان",
+            "cityId": 1435,
+            "cityTitle": "اهواز",
+            "jobType": 50,
+            "status": 10,
+            "experienceFrom": 0,
+            "experienceTo": 5,
+            "submitedResume": false,
+            "company": {
+              "id": 138382,
+              "title": "شرکت سینوپک اینترنشنال E&P",
+              "logo": "companydocs/sinopecintl.petroleumcorp/companylogo_e8eb0cd0-0227-403a-9e3f-40e98fd1a647.png"
+            },
+            "jobVacancyAdRate": {
+              "rate": 0,
+              "isBookmarked": true,
+              "isBlocked": false
+            },
+            "expirtyDate": "2026-12-27T08:30:00"
+          },
+          {
+            "id": 14044,
+            "disabled": false,
+            "code": 0,
+            "title": "مهندس لوله مغزی سیار",
+            "createdDate": "2026-10-28T08:58:41.160605",
+            "occupationId": 33296,
+            "occupationTitle": "مهندس لوله مغزی سیار",
+            "minExperiances": 0,
+            "stateId": 1013,
+            "stateTitle": "خوزستان",
+            "cityId": 1435,
+            "cityTitle": "اهواز",
+            "jobType": 10,
+            "status": 10,
+            "experienceFrom": 0,
+            "experienceTo": 0,
+            "submitedResume": false,
+            "company": {
+              "id": 138314,
+              "title": "شرکت توسعه انرژی اعتماد مهر کیش",
+              "logo": "companydocs/emedco/companylogo_db3dcf71-e491-487c-b647-cea4ece91c3a.jpg"
+            },
+            "jobVacancyAdRate": {
+              "rate": 0,
+              "isBookmarked": true,
+              "isBlocked": false
+            },
+            "expirtyDate": "2026-11-27T08:30:00"
+          },
+          {
+            "id": 14042,
+            "disabled": false,
+            "code": 0,
+            "title": "دستیار اداری و پشتیبانی _ Logistics Administration Assistant ",
+            "createdDate": "2026-10-27T13:51:27.274798",
+            "occupationId": 47409,
+            "occupationTitle": "Logistics Administration Assistant دستیار اداری / پشتیبانی",
+            "minExperiances": 0,
+            "stateId": 1013,
+            "stateTitle": "خوزستان",
+            "cityId": 1435,
+            "cityTitle": "اهواز",
+            "jobType": 10,
+            "status": 10,
+            "experienceFrom": 0,
+            "experienceTo": 3,
+            "submitedResume": false,
+            "company": {
+              "id": 138382,
+              "title": "شرکت سینوپک اینترنشنال E&P",
+              "logo": "companydocs/sinopecintl.petroleumcorp/companylogo_e8eb0cd0-0227-403a-9e3f-40e98fd1a647.png"
+            },
+            "jobVacancyAdRate": {
+              "rate": 0,
+              "isBookmarked": true,
+              "isBlocked": false
+            },
+            "expirtyDate": "2026-12-26T08:30:00"
+          },
+          {
+            "id": 14040,
+            "disabled": false,
+            "code": 0,
+            "title": "افسر ایمنی  _ Safety Officer",
+            "createdDate": "2026-10-26T14:00:13.415781",
+            "occupationId": 47394,
+            "occupationTitle": "افسر ایمنی Safety Officer",
+            "minExperiances": 0,
+            "stateId": 1013,
+            "stateTitle": "خوزستان",
+            "cityId": 1435,
+            "cityTitle": "اهواز",
+            "jobType": 50,
+            "status": 10,
+            "experienceFrom": 0,
+            "experienceTo": 5,
+            "submitedResume": false,
+            "company": {
+              "id": 138382,
+              "title": "شرکت سینوپک اینترنشنال E&P",
+              "logo": "companydocs/sinopecintl.petroleumcorp/companylogo_e8eb0cd0-0227-403a-9e3f-40e98fd1a647.png"
+            },
+            "jobVacancyAdRate": {
+              "rate": 0,
+              "isBookmarked": true,
+              "isBlocked": false
+            },
+            "expirtyDate": "2026-12-25T08:30:00"
+          }
+        ],
+        "totalCount": 3981
+      },
+      "statusStatistics": {}
+    }
+  },
+  {
+    "url": "https://api.iranoiljob.com/api/fa/state/GetAll",
+    "data": {
+      "result": [
+        {
+          "id": 193,
+          "title": "نامشخص",
+          "isEnabled": true,
+          "countryId": 2,
+          "country": null
+        },
+        {
+          "id": 1001,
+          "title": "آذربایجان شرقی",
+          "isEnabled": true,
+          "countryId": 2,
+          "country": null
+        },
+        {
+          "id": 1002,
+          "title": "آذربایجان غربی",
+          "isEnabled": true,
+          "countryId": 2,
+          "country": null
+        },
+        {
+          "id": 1003,
+          "title": "اردبیل",
+          "isEnabled": true,
+          "countryId": 2,
+          "country": null
+        },
+        {
+          "id": 1004,
+          "title": "اصفهان",
+          "isEnabled": true,
+          "countryId": 2,
+          "country": null
+        },
+        {
+          "id": 1005,
+          "title": "البرز",
+          "isEnabled": true,
+          "countryId": 2,
+          "country": null
+        },
+        {
+          "id": 1006,
+          "title": "ایلام",
+          "isEnabled": true,
+          "countryId": 2,
+          "country": null
+        },
+        {
+          "id": 1007,
+          "title": "بوشهر",
+          "isEnabled": true,
+          "countryId": 2,
+          "country": null
+        },
+        {
+          "id": 1008,
+          "title": "تهران",
+          "isEnabled": true,
+          "countryId": 2,
+          "country": null
+        },
+        {
+          "id": 1009,
+          "title": "چهارمحال وبختیاری",
+          "isEnabled": true,
+          "countryId": 2,
+          "country": null
+        },
+        {
+          "id": 1010,
+          "title": "خراسان جنوبی",
+          "isEnabled": true,
+          "countryId": 2,
+          "country": null
+        },
+        {
+          "id": 1011,
+          "title": "خراسان رضوی",
+          "isEnabled": true,
+          "countryId": 2,
+          "country": null
+        },
+        {
+          "id": 1012,
+          "title": "خراسان شمالی",
+          "isEnabled": true,
+          "countryId": 2,
+          "country": null
+        },
+        {
+          "id": 1013,
+          "title": "خوزستان",
+          "isEnabled": true,
+          "countryId": 2,
+          "country": null
+        },
+        {
+          "id": 1014,
+          "title": "زنجان",
+          "isEnabled": true,
+          "countryId": 2,
+          "country": null
+        },
+        {
+          "id": 1015,
+          "title": "سمنان",
+          "isEnabled": true,
+          "countryId": 2,
+          "country": null
+        },
+        {
+          "id": 1016,
+          "title": "سیستان وبلوچستان",
+          "isEnabled": true,
+          "countryId": 2,
+          "country": null
+        },
+        {
+          "id": 1017,
+          "title": "فارس",
+          "isEnabled": true,
+          "countryId": 2,
+          "country": null
+        },
+        {
+          "id": 1018,
+          "title": "قزوین",
+          "isEnabled": true,
+          "countryId": 2,
+          "country": null
+        },
+        {
+          "id": 1019,
+          "title": "قم",
+          "isEnabled": true,
+          "countryId": 2,
+          "country": null
+        },
+        {
+          "id": 1020,
+          "title": "کردستان",
+          "isEnabled": true,
+          "countryId": 2,
+          "country": null
+        },
+        {
+          "id": 1021,
+          "title": "کرمان",
+          "isEnabled": true,
+          "countryId": 2,
+          "country": null
+        },
+        {
+          "id": 1022,
+          "title": "كهگیلویه و بویراحمد",
+          "isEnabled": true,
+          "countryId": 2,
+          "country": null
+        },
+        {
+          "id": 1023,
+          "title": "گلستان",
+          "isEnabled": true,
+          "countryId": 2,
+          "country": null
+        },
+        {
+          "id": 1024,
+          "title": "گیلان",
+          "isEnabled": true,
+          "countryId": 2,
+          "country": null
+        },
+        {
+          "id": 1025,
+          "title": "لرستان",
+          "isEnabled": true,
+          "countryId": 2,
+          "country": null
+        },
+        {
+          "id": 1026,
+          "title": "مازندران",
+          "isEnabled": true,
+          "countryId": 2,
+          "country": null
+        },
+        {
+          "id": 1027,
+          "title": "مرکزی",
+          "isEnabled": true,
+          "countryId": 2,
+          "country": null
+        },
+        {
+          "id": 1028,
+          "title": "هرمزگان",
+          "isEnabled": true,
+          "countryId": 2,
+          "country": null
+        },
+        {
+          "id": 1029,
+          "title": "همدان",
+          "isEnabled": true,
+          "countryId": 2,
+          "country": null
+        },
+        {
+          "id": 1030,
+          "title": "کرمانشاه",
+          "isEnabled": true,
+          "countryId": 2,
+          "country": null
+        },
+        {
+          "id": 1031,
+          "title": "یزد",
+          "isEnabled": true,
+          "countryId": 2,
+          "country": null
+        }
+      ],
+      "totalCount": 32
+    }
+  },
+  {
+    "url": "https://assistdesk.ir/api/fa/v1/page/getMostVisitedAndNewContentByCompanyId/Redment110/180/0/4/4/0",
+    "data": {
+      "LastPublished": [
+        {
+          "Id": 5638,
+          "ImageUrl": null,
+          "Icon": null,
+          "ParentId": 5099,
+          "CompanyProfileId": 180,
+          "PageStatus": 0,
+          "PublishDateTime": "2026-10-16T23:22:41.137",
+          "CreatedDate": "0001-01-01T00:00:00",
+          "LastChangeDate": "2026-10-16T23:28:28.12",
+          "CreatorUserId": 1925,
+          "CreatorFullName": "kafaei",
+          "LastChangeUserId": 1925,
+          "LastChangeUserFullName": null,
+          "PageTranslation": {
+            "Id": 4998,
+            "PageId": 5638,
+            "Culture": "fa-IR",
+            "Title": "استخدام در پالایشگاه‌ های نفت و گاز | رشته‌ های موردنیاز، شرایط کار و مسیر ورود",
+            "Tags": null,
+            "UrlFriendlyTitle": "استخدام-در-پالایشگاه‌-های-نفت-و-گاز-|-رشته‌-های-موردنیاز،-شرایط-کار-و-مسیر-ورود",
+            "SeoDescription": null,
+            "Description": null
+          },
+          "HeaderImage": "https://assistdesk.ir/SpacesDocs/IranOilMag/Files/e681514c-cfa2-4bb4-8b48-84bf37b4a923.jpg",
+          "SubTitle": null
+        },
+        {
+          "Id": 5634,
+          "ImageUrl": null,
+          "Icon": null,
+          "ParentId": 5099,
+          "CompanyProfileId": 180,
+          "PageStatus": 0,
+          "PublishDateTime": "2026-10-09T21:15:11.777",
+          "CreatedDate": "0001-01-01T00:00:00",
+          "LastChangeDate": "2026-10-09T22:24:38.43",
+          "CreatorUserId": 1925,
+          "CreatorFullName": "kafaei",
+          "LastChangeUserId": 1925,
+          "LastChangeUserFullName": null,
+          "PageTranslation": {
+            "Id": 4994,
+            "PageId": 5634,
+            "Culture": "fa-IR",
+            "Title": "استخدام کارشناس ژئوفیزیک در صنعت نفت و گاز | شرایط، مهارت‌ ها و فرصت‌ های شغلی",
+            "Tags": null,
+            "UrlFriendlyTitle": "استخدام-کارشناس-ژئوفیزیک-در-صنعت-نفت-و-گاز-|-شرایط،-مهارت‌-ها-و-فرصت‌-های-شغلی",
+            "SeoDescription": null,
+            "Description": null
+          },
+          "HeaderImage": "https://assistdesk.ir/SpacesDocs/IranOilMag/Files/75a6fde8-31ee-42a8-8283-1061a14c8390.jpg",
+          "SubTitle": null
+        },
+        {
+          "Id": 5633,
+          "ImageUrl": null,
+          "Icon": null,
+          "ParentId": 5099,
+          "CompanyProfileId": 180,
+          "PageStatus": 0,
+          "PublishDateTime": "2026-09-22T11:08:15.103",
+          "CreatedDate": "0001-01-01T00:00:00",
+          "LastChangeDate": "2026-09-22T20:59:10.927",
+          "CreatorUserId": 1925,
+          "CreatorFullName": "kafaei",
+          "LastChangeUserId": 1925,
+          "LastChangeUserFullName": null,
+          "PageTranslation": {
+            "Id": 4993,
+            "PageId": 5633,
+            "Culture": "fa-IR",
+            "Title": "چاه آزمایی در مهندسی نفت | انواع تست و تحلیل داده",
+            "Tags": null,
+            "UrlFriendlyTitle": "چاه-آزمایی-در-مهندسی-نفت-|-انواع-تست-و-تحلیل-داده",
+            "SeoDescription": null,
+            "Description": null
+          },
+          "HeaderImage": "https://assistdesk.ir/SpacesDocs/IranOilMag/Files/3230c43f-7e36-4a73-a832-64ae0bdaf754.png",
+          "SubTitle": null
+        },
+        {
+          "Id": 5630,
+          "ImageUrl": null,
+          "Icon": null,
+          "ParentId": 5099,
+          "CompanyProfileId": 180,
+          "PageStatus": 0,
+          "PublishDateTime": "2026-09-11T23:32:30.597",
+          "CreatedDate": "0001-01-01T00:00:00",
+          "LastChangeDate": "2026-09-12T00:11:34.137",
+          "CreatorUserId": 1925,
+          "CreatorFullName": "kafaei",
+          "LastChangeUserId": 1925,
+          "LastChangeUserFullName": null,
+          "PageTranslation": {
+            "Id": 4990,
+            "PageId": 5630,
+            "Culture": "fa-IR",
+            "Title": "رشته‌ های مورد نیاز پتروشیمی برای استخدام | شرایط و مهارت‌ های لازم",
+            "Tags": null,
+            "UrlFriendlyTitle": "رشته‌-های-مورد-نیاز-پتروشیمی-برای-استخدام-|-شرایط-و-مهارت‌-های-لازم",
+            "SeoDescription": null,
+            "Description": null
+          },
+          "HeaderImage": "https://assistdesk.ir/SpacesDocs/IranOilMag/Files/06d7bf2a-d723-437b-a303-9565ab1034cb.jpg",
+          "SubTitle": null
+        }
+      ],
+      "MostVisited": [
+        {
+          "Page": {
+            "Id": 5638,
+            "ImageUrl": null,
+            "Icon": null,
+            "ParentId": 5099,
+            "CompanyProfileId": 180,
+            "PageStatus": 0,
+            "PublishDateTime": "2026-10-16T23:22:41.137",
+            "CreatedDate": "0001-01-01T00:00:00",
+            "LastChangeDate": "2026-10-16T23:28:28.12",
+            "CreatorUserId": 1925,
+            "CreatorFullName": "kafaei",
+            "LastChangeUserId": 1925,
+            "LastChangeUserFullName": null,
+            "PageTranslation": {
+              "Id": 4998,
+              "PageId": 5638,
+              "Culture": "fa-IR",
+              "Title": "استخدام در پالایشگاه‌ های نفت و گاز | رشته‌ های موردنیاز، شرایط کار و مسیر ورود",
+              "Tags": null,
+              "UrlFriendlyTitle": "استخدام-در-پالایشگاه‌-های-نفت-و-گاز-|-رشته‌-های-موردنیاز،-شرایط-کار-و-مسیر-ورود",
+              "SeoDescription": null,
+              "Description": null
+            },
+            "HeaderImage": "https://assistdesk.ir/SpacesDocs/IranOilMag/Files/e681514c-cfa2-4bb4-8b48-84bf37b4a923.jpg",
+            "SubTitle": null
+          },
+          "ViewCount": 0,
+          "VideoUrls": []
+        },
+        {
+          "Page": {
+            "Id": 5634,
+            "ImageUrl": null,
+            "Icon": null,
+            "ParentId": 5099,
+            "CompanyProfileId": 180,
+            "PageStatus": 0,
+            "PublishDateTime": "2026-10-09T21:15:11.777",
+            "CreatedDate": "0001-01-01T00:00:00",
+            "LastChangeDate": "2026-10-09T22:24:38.43",
+            "CreatorUserId": 1925,
+            "CreatorFullName": "kafaei",
+            "LastChangeUserId": 1925,
+            "LastChangeUserFullName": null,
+            "PageTranslation": {
+              "Id": 4994,
+              "PageId": 5634,
+              "Culture": "fa-IR",
+              "Title": "استخدام کارشناس ژئوفیزیک در صنعت نفت و گاز | شرایط، مهارت‌ ها و فرصت‌ های شغلی",
+              "Tags": null,
+              "UrlFriendlyTitle": "استخدام-کارشناس-ژئوفیزیک-در-صنعت-نفت-و-گاز-|-شرایط،-مهارت‌-ها-و-فرصت‌-های-شغلی",
+              "SeoDescription": null,
+              "Description": null
+            },
+            "HeaderImage": "https://assistdesk.ir/SpacesDocs/IranOilMag/Files/75a6fde8-31ee-42a8-8283-1061a14c8390.jpg",
+            "SubTitle": null
+          },
+          "ViewCount": 0,
+          "VideoUrls": []
+        },
+        {
+          "Page": {
+            "Id": 5633,
+            "ImageUrl": null,
+            "Icon": null,
+            "ParentId": 5099,
+            "CompanyProfileId": 180,
+            "PageStatus": 0,
+            "PublishDateTime": "2026-09-22T11:08:15.103",
+            "CreatedDate": "0001-01-01T00:00:00",
+            "LastChangeDate": "2026-09-22T20:59:10.927",
+            "CreatorUserId": 1925,
+            "CreatorFullName": "kafaei",
+            "LastChangeUserId": 1925,
+            "LastChangeUserFullName": null,
+            "PageTranslation": {
+              "Id": 4993,
+              "PageId": 5633,
+              "Culture": "fa-IR",
+              "Title": "چاه آزمایی در مهندسی نفت | انواع تست و تحلیل داده",
+              "Tags": null,
+              "UrlFriendlyTitle": "چاه-آزمایی-در-مهندسی-نفت-|-انواع-تست-و-تحلیل-داده",
+              "SeoDescription": null,
+              "Description": null
+            },
+            "HeaderImage": "https://assistdesk.ir/SpacesDocs/IranOilMag/Files/3230c43f-7e36-4a73-a832-64ae0bdaf754.png",
+            "SubTitle": null
+          },
+          "ViewCount": 0,
+          "VideoUrls": []
+        },
+        {
+          "Page": {
+            "Id": 5630,
+            "ImageUrl": null,
+            "Icon": null,
+            "ParentId": 5099,
+            "CompanyProfileId": 180,
+            "PageStatus": 0,
+            "PublishDateTime": "2026-09-11T23:32:30.597",
+            "CreatedDate": "0001-01-01T00:00:00",
+            "LastChangeDate": "2026-09-12T00:11:34.137",
+            "CreatorUserId": 1925,
+            "CreatorFullName": "kafaei",
+            "LastChangeUserId": 1925,
+            "LastChangeUserFullName": null,
+            "PageTranslation": {
+              "Id": 4990,
+              "PageId": 5630,
+              "Culture": "fa-IR",
+              "Title": "رشته‌ های مورد نیاز پتروشیمی برای استخدام | شرایط و مهارت‌ های لازم",
+              "Tags": null,
+              "UrlFriendlyTitle": "رشته‌-های-مورد-نیاز-پتروشیمی-برای-استخدام-|-شرایط-و-مهارت‌-های-لازم",
+              "SeoDescription": null,
+              "Description": null
+            },
+            "HeaderImage": "https://assistdesk.ir/SpacesDocs/IranOilMag/Files/06d7bf2a-d723-437b-a303-9565ab1034cb.jpg",
+            "SubTitle": null
+          },
+          "ViewCount": 0,
+          "VideoUrls": []
+        }
+      ],
+      "MostVisitedTotalCount": 143
+    }
+  },
+  {
+    "url": "https://api.iranoiljob.com/api/fa/OccupationCategoryRef?parentId=18",
+    "data": [
+      {
+        "id": 1,
+        "level": 0,
+        "title": "اداری",
+        "parentId": 18,
+        "icon": "/assets/icons/Component150–3.svg",
+        "isEnabled": true,
+        "aboutImageUrls": "upload/file/6b3aeb03-b95a-401e-9c49-252e3733297f.jpg,upload/file/c15f565b-ce95-4e8e-8ff3-ce13fa20222f.jpg,upload/file/c16aea09-b905-436f-bee6-51dc35809551.jpg",
+        "bannerUrl": "upload/file/65db7811-876f-48e5-aa35-9702d4201074.jpg",
+        "summary": "<p class=\"ql-align-justify ql-direction-rtl\">مشاغل اداری جزء شغل‌های پرتقاضا در صنعت نفت محسوب می‌شوند که دربرگیرنده وظایف و مسئولیت‌های بسیاری هستند. کارمندان بخش اداری وظیفه پشتیبانی و رفع نیازهای بخش‌های عملیاتی را برعهده دارند از این رو نقش حیاتی را در این صنعت ایفا می‌کنند. معمولاً افراد درمورد مشاغل مربوط به صنعت نفت بر این باور هستند که تنها رشته‌های مرتبط با نفت در صنعت نفت کاربرد دارند اما باید گفت که برخلاف تصور عموم، باتوجه به اینکه صنعت نفت در برگیرنده طیف وسیعی از مشاغل گوناگون است، بخشی از این صنعت را مشاغل اداری نظیر بازرگانی، منابع انسانی، مسئول دفتر، حسابداری و موارد دیگر تشکیل می دهند؛ از این رو مشاغل اداری در صنعت نفت اهمیت فراوانی دارند. </p><p class=\"ql-align-justify ql-direction-rtl\">شما می‌توانید <a href=\"https://iranoiljob.com/career-opportunities\" rel=\"noopener noreferrer\" target=\"_blank\">فرصت‌های شغلی</a> مربوط به این حوزه را در وب سایت ایران اویل جاب مشاهده نمایید. وب سایت <a href=\"https://iranoiljob.com/\" rel=\"noopener noreferrer\" target=\"_blank\">ایران اویل جاب</a> اولین پلتفرم کاریابی در صنعت نفت، گاز و پتروشیمی است.</p><p><br></p>",
+        "aboutOne": null,
+        "aboutTwo": null,
+        "children": []
+      },
+      {
+        "id": 2,
+        "level": 0,
+        "title": "مهندسی",
+        "parentId": 18,
+        "icon": "/assets/icons/Component149–4.svg",
+        "isEnabled": true,
+        "aboutImageUrls": "upload/file/b96163f8-9a3b-43f0-9766-fe179b5fae49.jpg,upload/file/26d25e91-dacc-4611-abef-d851a2319b78.jpg",
+        "bannerUrl": "upload/file/f7a66bf2-f710-4732-9488-3b271c088d43.jpg",
+        "summary": "<p class=\"ql-align-justify ql-direction-rtl\">مهندسی (engineering) دانشی است که با بهره‌گیری از قوانین طبیعی و فیزیکی به ساخت و طراحی مواد، ساختارها، ماشین‌ها و ابزار می‌پردازد تا نیازهای بشریت رفع شود. درواقع از لحظه اکتشاف نفت تا تبدیل آن به محصول قابل استفاده، در تمامی این مراحل و فرآیندها مهندسین مختلفی در جدال با طبیعت، نفت را از زیر زمین استخراج کرده، انتقال را انجام می‌دهند و در پالایشگاه‌ها و پتروشیمی‌ها آن را به محصول تبدیل می‌کنند؛ بنابراین در این مسیر پرچالش و پیچیده مهندسین مختلفی اعم از مهندسین نفت، مهندسین شیمی، مهندسین برق، مهندسان مکانیک، مهندسان عمران و مهندسین صنایع درکناریکدیگر مشغول به فعالیت هستند.</p><p class=\"ql-align-justify ql-direction-rtl\">شما می‌توانید <a href=\"https://iranoiljob.com/career-opportunities\" rel=\"noopener noreferrer\" target=\"_blank\">فرصت‌های شغلی</a> مربوط به این حوزه را در وب سایت ایران اویل جاب مشاهده نمایید. وب سایت <a href=\"https://iranoiljob.com/\" rel=\"noopener noreferrer\" target=\"_blank\">ایران اویل جاب</a> اولین پلتفرم کاریابی در صنعت نفت، گاز و پتروشیمی است.</p><p class=\"ql-align-justify ql-direction-rtl\">&nbsp;</p><p><br></p>",
+        "aboutOne": null,
+        "aboutTwo": null,
+        "children": []
+      },
+      {
+        "id": 3,
+        "level": 0,
+        "title": "حفاری",
+        "parentId": 18,
+        "icon": "/assets/icons/Component148–4.svg",
+        "isEnabled": true,
+        "aboutImageUrls": "upload/file/b09f4ce5-1a45-4cd6-93b0-4bf17e06f968.jpg,upload/file/703e2cf2-cfcc-476a-8d42-3e665a360b9f.jpg,upload/file/b7ff3b16-b0e9-4976-94b9-8c43fe864015.jpg,upload/file/b7d43241-ab63-4b14-9ef4-ced7fd061a65.jpg,upload/file/950f4858-aa79-4295-bbf2-9e732cd4a72c.jpg",
+        "bannerUrl": "upload/file/80e85e60-8f2e-4996-90eb-06418c1c10ee.jpg",
+        "summary": "<p class=\"ql-align-justify ql-direction-rtl\">صنعت حفاری یکی از ارکان اصلی صنعت بالادستی نفت محسوب می شود. این صنعت وظیفه حفر چاه‌ها و رسیدن به نفت را دارد که در ارتباط تنگاتنگ با بخش‌های زمین‌شناسی، اکتشاف، عملیات مخازن و بهره‎برداری فعالیت می‌کند.</p><p class=\"ql-align-justify ql-direction-rtl\">حفاری، چالش برانگیزترین بخش عملیات در طول عمر یک چاه نفتی بشمار می‌آید و نیازمند مهندسی دقیق و کار گروهی تخصصی است.</p><p class=\"ql-align-justify ql-direction-rtl\">این صنعت از شرکت‌های مختلفی اعم از شرکت‌های راهبری دکل‌های حفاری، شرکت‌های ارائه دهنده سرویس‌های جانبی حفاری، شرکت‌های مشاور مهندسی و تأمین کنندگان کالا تشکیل می‌شود.</p><p class=\"ql-align-justify ql-direction-rtl\">شما می‌توانید <a href=\"https://iranoiljob.com/career-opportunities\" rel=\"noopener noreferrer\" target=\"_blank\">فرصت‌های شغلی</a> مربوط به این حوزه را در وب سایت ایران اویل جاب مشاهده نمایید. وب سایت <a href=\"https://iranoiljob.com/\" rel=\"noopener noreferrer\" target=\"_blank\">ایران اویل جاب</a> اولین پلتفرم کاریابی در صنعت نفت، گاز و پتروشیمی است.</p>",
+        "aboutOne": null,
+        "aboutTwo": null,
+        "children": []
+      },
+      {
+        "id": 19,
+        "level": 0,
+        "title": "بهره برداری",
+        "parentId": 18,
+        "icon": "/assets/icons/Component30–2.svg",
+        "isEnabled": true,
+        "aboutImageUrls": "upload/file/333b5624-1f4f-4ed3-9b82-15b2a70709b6.jpg,upload/file/68dcc675-6f95-499c-a62f-099a1a6ed426.jpg,upload/file/62143339-80dc-44c8-9913-3ff76048d282.jpg",
+        "bannerUrl": "upload/file/f5734732-f8b7-438b-b02d-2ef573b615f2.jpg",
+        "summary": "<p class=\"ql-align-justify ql-direction-rtl\">بهره‌برداری از مخازن یکی از زیرمجموعه‌های صنعت نفت محسوب می‌شود که پس از اکتشاف مخازن و حفاری، وظیفه این مجموعه آغاز می‌شود. وظایف این شاخه از مهندسی نفت شامل تولید از چاه‌های نفت بصورت بهینه و استحصال حداکثری نفت از میادین نفت و گاز می‌شود. همچنین در بخش میان دستی نفت، مهندسین این حوزه وظیفه تصفیه اولیه و جداسازی مواد زائد همراه نفت و آماده‌‌سازی نفت خام به پالایشگاه را برعهده دارند.</p><p class=\"ql-align-justify ql-direction-rtl\">شما می‌توانید <a href=\"https://iranoiljob.com/career-opportunities\" rel=\"noopener noreferrer\" target=\"_blank\">فرصت‌های شغلی</a> مربوط به این حوزه را در وب سایت ایران اویل جاب مشاهده نمایید. وب سایت <a href=\"https://iranoiljob.com/\" rel=\"noopener noreferrer\" target=\"_blank\">ایران اویل جاب</a> اولین پلتفرم کاریابی در صنعت نفت، گاز و پتروشیمی است.</p><p><br></p>",
+        "aboutOne": null,
+        "aboutTwo": null,
+        "children": []
+      },
+      {
+        "id": 20,
+        "level": 0,
+        "title": "پتروشیمی",
+        "parentId": 18,
+        "icon": "/assets/icons/Component151–3.svg",
+        "isEnabled": true,
+        "aboutImageUrls": "upload/file/ddd067a5-3ada-442b-8a73-8d851210c1ba.jpg,upload/file/00f1862f-beee-4501-b3c6-b0ef99370331.jpg",
+        "bannerUrl": "upload/file/7d826e69-6098-42cd-a558-aa07729768af.jpg",
+        "summary": "<p class=\"ql-align-justify ql-direction-rtl\">صنعت پتروشیمی (Petrochemical industry) بر تولید محصولات شیمیایی از نفت خام و گاز طبیعی تمرکز دارد و جزء صنایع &nbsp;پایین دستی نفت و مادر محسوب می‌شود زیرا بسیاری از محصولات مورد استفاده در زندگی روزمره با استفاده از محصولات پتروشیمی ساخته می‌شوند.</p><p class=\"ql-align-justify ql-direction-rtl\">این صنعت قادر است تا ارزش محصولات را با تغییرات شیمیایی و فیزیکی هیدروکربورهای نفت و گاز نسبت به ارزش نفت و گاز افزایش دهد.</p><p class=\"ql-align-justify ql-direction-rtl\">ایران، با دارا بودن بیش از هفتاد پتروشیمی فعال بعنوان یکی از تولیدکنندگان بزرگ محصولات پتروشیمی در جهان شناخته می‌شود؛ از این رو فرصت‌های شغلی بسیاری در این حوزه بخصوص برای مهندسین شیمی، مکانیک، عمران، برق و الکترونیک وجود دارد.</p><p class=\"ql-align-justify ql-direction-rtl\">شما می‌توانید <a href=\"https://iranoiljob.com/career-opportunities\" rel=\"noopener noreferrer\" target=\"_blank\">فرصت‌های شغلی</a> مربوط به این حوزه را در وب سایت ایران اویل جاب مشاهده نمایید. وب سایت <a href=\"https://iranoiljob.com/\" rel=\"noopener noreferrer\" target=\"_blank\">ایران اویل جاب</a> اولین پلتفرم کاریابی در صنعت نفت، گاز و پتروشیمی است.</p><p><br></p>",
+        "aboutOne": null,
+        "aboutTwo": null,
+        "children": []
+      },
+      {
+        "id": 21,
+        "level": 0,
+        "title": "پالایشگاه",
+        "parentId": 18,
+        "icon": "/assets/icons/Component152–5.svg",
+        "isEnabled": true,
+        "aboutImageUrls": "upload/file/6102905c-4c95-4cd9-97fe-773ed0b37185.jfif,upload/file/11ccf1e1-9f01-4c36-ab31-256e81c7ca90.jpg,upload/file/c1eba09b-b631-4ee6-bc50-e8e4709a2d48.jpg",
+        "bannerUrl": "upload/file/fea49fac-79b5-407d-8611-735f49e29ea4.jfif",
+        "summary": "<p class=\"ql-align-justify ql-direction-rtl\">پالایشگاه در صنعت نفت نقش مهمی دارد زیرا پالایش شدن نفت خام از فرآیندهای مهم در صنعت نفت و گاز محسوب می‌شود. دلیل این امر قابل استفاده نبودن نفت خام استخراج شده در صنایع مختلف است.</p><p class=\"ql-align-justify ql-direction-rtl\">این واحد صنعتی عظیم وظیفه تبدیل نفت خام به فرآورده‌های نفتی نظیر گاز مایع، نفت سفید، بنزین، قیر و سایر فرآورده‌های نفتی را برعهده دارد و پالایش نفت را در سه مرحله جداسازی، تبدیل و پردازش یا تصفیه انجام می‌دهد. نفت خام خروجی و فرآورده‌های نفتی پس از پایان مراحل پالایش در مخازن، ذخیره و نگهداری می‌شوند، سپس بواسطه خطوط لوله و وسایل حمل و نقل به نقاط مختلف متنقل می‌شوند. در این واحد مهندسین شیمی، ایمنی، برق، مکانیک و ... مشغول به فعالیت هستند.</p><p class=\"ql-align-justify ql-direction-rtl\">شما می‌توانید <a href=\"https://iranoiljob.com/career-opportunities\" rel=\"noopener noreferrer\" target=\"_blank\">فرصت‌های شغلی</a> مربوط به این حوزه را در وب سایت ایران اویل جاب مشاهده نمایید. وب سایت <a href=\"https://iranoiljob.com/\" rel=\"noopener noreferrer\" target=\"_blank\">ایران اویل جاب</a> اولین پلتفرم کاریابی در صنعت نفت، گاز و پتروشیمی است.</p><p><br></p>",
+        "aboutOne": null,
+        "aboutTwo": null,
+        "children": []
+      },
+      {
+        "id": 22,
+        "level": 0,
+        "title": "مهندسی نفت",
+        "parentId": 18,
+        "icon": "/assets/icons/oil-engineering.svg",
+        "isEnabled": true,
+        "aboutImageUrls": "upload/file/a68d3c9d-64b7-4a22-a714-933fce3c63f7.png,upload/file/cdcab499-049a-49ae-98ba-67d304b13be6.jpg",
+        "bannerUrl": "upload/file/c5375f56-1199-4728-a8c8-cfe366216240.jpg",
+        "summary": "<p class=\"ql-align-justify\">مهندسی نفت (Petroleum engineering) یکی از زیرشاخه‌های مهندسی محسوب می‌شود و دانشی است که برای اکتشاف، استخراج و تخمین مخزن، مدیریت و صیانت از مخازن نفت و گاز و انتقال مواد هیدروکربوری از مخازن به پالایشگاه‌ها، صنایع بالادستی و مصرف کننده کاربرد دارد. این شاخه از مهندسی خود دارای 4 گرایش اکتشاف، حفاری، مخازن و بهره‌برداری است. مهندسی نفت با بسیاری از رشته‌های مهندسی و زمین‌شناسی ارتباط دارد.</p><p class=\"ql-align-justify\">شما می‌توانید <a href=\"https://iranoiljob.com/career-opportunities\" rel=\"noopener noreferrer\" target=\"_blank\" style=\"color: rgb(5, 99, 193);\">فرصت‌های شغلی</a> مربوط به این حوزه را در وب سایت ایران اویل جاب مشاهده نمایید. وب سایت <a href=\"https://iranoiljob.com\" rel=\"noopener noreferrer\" target=\"_blank\" style=\"color: rgb(5, 99, 193);\">ایران اویل جاب</a> اولین پلتفرم کاریابی در صنعت نفت، گاز و پتروشیمی است.</p>",
+        "aboutOne": "<p class=\"ql-align-right\"><br></p>",
+        "aboutTwo": "<p class=\"ql-align-right\"><br></p>",
+        "children": []
+      },
+      {
+        "id": 23,
+        "level": 0,
+        "title": "زمین شناسی",
+        "parentId": 18,
+        "icon": "/assets/icons/Component153–2.svg",
+        "isEnabled": true,
+        "aboutImageUrls": "upload/file/386d602c-d322-4241-8e06-25d85ccba936.jpg,upload/file/5c8839e1-9fee-4c91-b6e6-31c16eb02f76.jpg",
+        "bannerUrl": "upload/file/7adf2659-9c6b-4254-9d47-e08677c7bdfe.jpg",
+        "summary": "<p class=\"ql-align-justify ql-direction-rtl\">زمین‌شناسی (Geology) در بخش بالادستی صنعت نفت از اهمیت بالایی برخوردار است زیرا علمی است که <span style=\"color: rgb(60, 67, 74);\">تاریخ زمین‌شناسی یک منطقه، نحوه تشکیل و تجمع نفت و گاز، ساختارهای زمین‌شناسی و میادین نفتی را بررسی می‌کند همچنین از مراحل ابتدایی اکتشاف تا مراحل توسعه و بهره‌برداری و مطالعه مخازن هیدروکربنی نقش مهمی را ایفا می‌کند.</span></p><p class=\"ql-align-justify ql-direction-rtl\"><span style=\"color: rgb(60, 67, 74);\">در این حوزه جهت شناخت ریسک‌های موجود و منابع هیدرکربوری از مطالعات زمین‌شناسی سطح‎‌الارضی و تحت‌الارضی،</span> <span style=\"color: rgb(60, 67, 74);\">علم فسیل‌شناسی و چینه‌شناسی همچنین مباحث مربوط به ژئوفیزیک و پتروفیزیک استفاده می‌شود.</span></p><p class=\"ql-align-justify ql-direction-rtl\"><span style=\"color: rgb(60, 67, 74);\">شما می توانید برای اطلاع از فرصت های شغلی مربوط به صنعت نفت، گاز و پتروشیمی، به قسمت </span><a href=\"https://iranoiljob.com/career-opportunities\" rel=\"noopener noreferrer\" target=\"_blank\" style=\"color: black;\">فرصت های شغلی</a><span style=\"color: rgb(60, 67, 74);\"> وب سایت ایران اویل جاب مراجعه نمایید.&nbsp;&nbsp;</span></p><p><br></p>",
+        "aboutOne": null,
+        "aboutTwo": null,
+        "children": []
+      },
+      {
+        "id": 24,
+        "level": 0,
+        "title": "مخازن",
+        "parentId": 18,
+        "icon": "/assets/icons/Component154–2.svg",
+        "isEnabled": true,
+        "aboutImageUrls": "upload/file/55f8f41d-7002-479f-84b1-07428e89b2c2.jpg,upload/file/6a9d50a0-8003-4e06-8b80-ecdba30b37a8.jfif,upload/file/299df934-253f-4989-b9e8-83082beacbc6.png",
+        "bannerUrl": "upload/file/a12d94b1-29aa-42f1-b0e4-1614b1d7ee16.jfif",
+        "summary": "<p class=\"ql-align-justify ql-direction-rtl\"><span style=\"color: rgb(60, 67, 74);\">مهندسی مخازن (Reservoir Engineering) نقش مهمی در صنایع بالا دستی در صنعت نفت و گاز ایفا می‌کند؛ زیرا صیانت و نحوه تولید از مخازن، افزایش طول عمر تولید مخازن، تعیین روش‌های ازدیاد برداشت، تعیین محل چاه‌ها و همچنین ارزیابی کلی مخازن از وظایف مهندسی مخازن هیدروکربروی محسوب می‌شود.</span></p><p class=\"ql-align-justify ql-direction-rtl\"><span style=\"color: rgb(60, 67, 74);\">شما می توانید برای اطلاع از فرصت های شغلی مربوط به صنعت نفت، گاز و پتروشیمی، به قسمت </span><a href=\"https://iranoiljob.com/career-opportunities\" rel=\"noopener noreferrer\" target=\"_blank\" style=\"color: black;\">فرصت های شغلی</a><span style=\"color: rgb(60, 67, 74);\"> وب سایت ایران اویل جاب مراجعه نمایید.&nbsp;&nbsp;</span></p><p><br></p>",
+        "aboutOne": null,
+        "aboutTwo": null,
+        "children": []
+      },
+      {
+        "id": 30,
+        "level": 0,
+        "title": "همه",
+        "parentId": 18,
+        "icon": null,
+        "isEnabled": true,
+        "aboutImageUrls": null,
+        "bannerUrl": null,
+        "summary": null,
+        "aboutOne": null,
+        "aboutTwo": null,
+        "children": []
+      }
+    ]
+  },
+  {
+    "url": "https://api.iranoiljob.com/api/fa/Occupation",
+    "data": [
+      {
+        "id": 13694,
+        "occupationCategoryRefId": 1,
+        "noc": null,
+        "title": "سرپرست مالی",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13922,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "مدیر عملیات حفاری",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 14281,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "حراست و سر نگهبان",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 14656,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "حفار(Diller)",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 17293,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "حفار",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 15601,
+        "occupationCategoryRefId": 20,
+        "noc": null,
+        "title": "ویتر",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 15664,
+        "occupationCategoryRefId": 23,
+        "noc": null,
+        "title": "سرپرست کارگاه معدن",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 15827,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "سمپل من",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 16034,
+        "occupationCategoryRefId": 24,
+        "noc": null,
+        "title": "غواص",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 16262,
+        "occupationCategoryRefId": 20,
+        "noc": null,
+        "title": "مهندس شیمی - گاز",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 16422,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "آشپز و قناد",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 12995,
+        "occupationCategoryRefId": 1,
+        "noc": null,
+        "title": "کارشناس ارشد امور قراردادها",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 17051,
+        "occupationCategoryRefId": 24,
+        "noc": null,
+        "title": "مهندس مخزن",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 14223,
+        "occupationCategoryRefId": 30,
+        "noc": null,
+        "title": "کارشناس تعادل سکوی نیمه شناور (بارج مستر)",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 17240,
+        "occupationCategoryRefId": 1,
+        "noc": null,
+        "title": "Qc",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 18069,
+        "occupationCategoryRefId": 1,
+        "noc": null,
+        "title": "سرپرست مالی",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 18297,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "مدیر عملیات حفاری",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 18656,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "حراست و سر نگهبان",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 19031,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "حفار(Diller)",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 19976,
+        "occupationCategoryRefId": 20,
+        "noc": null,
+        "title": "ویتر",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 20039,
+        "occupationCategoryRefId": 23,
+        "noc": null,
+        "title": "سرپرست کارگاه معدن",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 20202,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "سمپل من",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 20409,
+        "occupationCategoryRefId": 1,
+        "noc": null,
+        "title": "غواص",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 20637,
+        "occupationCategoryRefId": 20,
+        "noc": null,
+        "title": "مهندس شیمی - گاز",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 20797,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "آشپز و قناد",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 21426,
+        "occupationCategoryRefId": 24,
+        "noc": null,
+        "title": "مهندس مخزن",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 21615,
+        "occupationCategoryRefId": 1,
+        "noc": null,
+        "title": "Qc",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 12978,
+        "occupationCategoryRefId": 2,
+        "noc": null,
+        "title": "مهندس نفت",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 12979,
+        "occupationCategoryRefId": 19,
+        "noc": null,
+        "title": "مدیر پروژه سرویس های سیمان و اسیدکاری و انگیزش چاه",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 12980,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "کارشناس ارشد نمودارگیری از سیال حفاری",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 12981,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "سکوبان و دکلبان",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 12982,
+        "occupationCategoryRefId": 21,
+        "noc": null,
+        "title": "کارشناس ارشد طراحی تجهیزات دوار",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 12983,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "کارشناس ارشد انبارداری (پایگاه سرویس سیالات حفاری)",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 12984,
+        "occupationCategoryRefId": 2,
+        "noc": null,
+        "title": "کارشناس مکانیک سیالات",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 12985,
+        "occupationCategoryRefId": 24,
+        "noc": null,
+        "title": "مهندس نفت - مخازن",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 12986,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "کارشناس ارشد سیالات حفاری (گلشناس روزکار)",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 12987,
+        "occupationCategoryRefId": 24,
+        "noc": null,
+        "title": "کارشناس مهندسی نفت مخزن",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 12988,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "کارشناس ارشد زمین شناسی سر چاهی و نمودارگیری از سیال حفاری",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 12989,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "سرپرست تعمیرات برق دکل های حفاری",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 12990,
+        "occupationCategoryRefId": 2,
+        "noc": null,
+        "title": "کارشناس برق و ابزار دقیق",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 12991,
+        "occupationCategoryRefId": 23,
+        "noc": null,
+        "title": "کارشناس اکتشاف ژئوفیزیک",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 12992,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "کارشناس سیالات حفاری (گلشناس شبکار)",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 12993,
+        "occupationCategoryRefId": 19,
+        "noc": null,
+        "title": "اپراتور بهره برداری (واحدهای یوتیلیتی)",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 12994,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "ناظر ارشد عملیات حفاری (کمپانی من روزکار)",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 12996,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "دکلبان 1 و کمک حفار",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 12997,
+        "occupationCategoryRefId": 1,
+        "noc": null,
+        "title": "کارشناس ارشد بازرسی دکل های حفاری",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 12998,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "کارشناس ارشد کنترل پسماند حفاری",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 12999,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "حفار و سرحفار (Driller)",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13000,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "کمک حفار",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13001,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "کارشناس سیال حفاری (گلشناس شبکار)",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13002,
+        "occupationCategoryRefId": 2,
+        "noc": null,
+        "title": "کارشناس مهندسی و پژوهش نفت",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13003,
+        "occupationCategoryRefId": 2,
+        "noc": null,
+        "title": "مهندس مکانیک",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13004,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "رئیس منطقه عملیات حفاری",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13005,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "کارشناس ارشد انبار دکل حفاری",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13006,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "کارشناس ارشد سیالات حفاری",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13007,
+        "occupationCategoryRefId": 21,
+        "noc": null,
+        "title": "سرپرست مخلوط مواد شیمیایی (Bulk Plant)",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13008,
+        "occupationCategoryRefId": 19,
+        "noc": null,
+        "title": "اپراتور ارشد تولید و بهره برداری",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13009,
+        "occupationCategoryRefId": 19,
+        "noc": null,
+        "title": "سوپروایزر اسیدکاری و نیتروژن",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13010,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "سرحفار و رئیس دستگاه",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13011,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "سکوبان",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13012,
+        "occupationCategoryRefId": 1,
+        "noc": null,
+        "title": "کارشناس کنترل پروژه و برنامه ریزی",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13013,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "آزمایشگر سیالات حفاری",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13014,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "کمک حفار و حفار (Driller)",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13015,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "سرپرست نمودارگیری از سیال حفاری",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13016,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "کارشناس ارشد کنترل جامدات و پسماند حفاری",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13017,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "دکلبان و کمک حفار",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13018,
+        "occupationCategoryRefId": 2,
+        "noc": null,
+        "title": "کارشناس ارشد اجرا عمران",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13019,
+        "occupationCategoryRefId": 1,
+        "noc": null,
+        "title": "کارشناس کنترل پروژه عمران",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13020,
+        "occupationCategoryRefId": 23,
+        "noc": null,
+        "title": "کارشناس زمین شناسی",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13021,
+        "occupationCategoryRefId": 19,
+        "noc": null,
+        "title": "افسر مقابله با گاز H2S",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13022,
+        "occupationCategoryRefId": 19,
+        "noc": null,
+        "title": "اپراتور ارشد لوله مغزی سیار",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13023,
+        "occupationCategoryRefId": 21,
+        "noc": null,
+        "title": "مهندس شیمی",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13024,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "رئیس آزمایشگاه سیالات حفاری (سیمان و گل)",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13025,
+        "occupationCategoryRefId": 21,
+        "noc": null,
+        "title": "کارشناس مقابله با گاز H2S",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13026,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "موتورمن و مکانیک 2",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13027,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "مهندس نفت - حفاری",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13028,
+        "occupationCategoryRefId": 23,
+        "noc": null,
+        "title": "کارشناس ارشد زمین شناسی سر چاه",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13029,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "کرین اپراتور (راننده جرثقیل)",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13030,
+        "occupationCategoryRefId": 2,
+        "noc": null,
+        "title": "مهندس برق",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13031,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "کارشناس ارشد آزمایشگاه سیالات حفاری",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13033,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "رئیس اردوگاه (کمپ باس)",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13035,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "سرپرست سیالات و پسماند حفاری",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13036,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "سرحفار",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13037,
+        "occupationCategoryRefId": 1,
+        "noc": null,
+        "title": "کارشناس ارشد انبار خدمات",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13038,
+        "occupationCategoryRefId": 21,
+        "noc": null,
+        "title": "کارشناس ارشد ایمنی و بهداشت (HSE)",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13039,
+        "occupationCategoryRefId": 21,
+        "noc": null,
+        "title": "کارشناس ایمنی و بهداشت (HSE)",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13040,
+        "occupationCategoryRefId": 21,
+        "noc": null,
+        "title": "افسر ایمنی و بهداشت (HSE)",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13041,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "سوپروایزر کیسینگ (لوله جداری)",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13042,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "انبار دار دکل حفاری",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13043,
+        "occupationCategoryRefId": 21,
+        "noc": null,
+        "title": "کارشناس ارشد اجرا برق",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13044,
+        "occupationCategoryRefId": 21,
+        "noc": null,
+        "title": "کارشناس ارشد طراحی فرآیند",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13045,
+        "occupationCategoryRefId": 21,
+        "noc": null,
+        "title": "تکنسین خط تولید",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13046,
+        "occupationCategoryRefId": 1,
+        "noc": null,
+        "title": "کارشناس اداری",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13047,
+        "occupationCategoryRefId": 21,
+        "noc": null,
+        "title": "کارشناس بازرسی خط تولید",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13048,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "دکلبان",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13049,
+        "occupationCategoryRefId": 21,
+        "noc": null,
+        "title": "کارشناس فنی آزمایشگاه کالیبراسیون",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13050,
+        "occupationCategoryRefId": 21,
+        "noc": null,
+        "title": "کارشناس اجرا برق و ابزار دقیق",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13051,
+        "occupationCategoryRefId": 3,
+        "noc": null,
+        "title": "سرپرست ایمنی و بهداشت (HSE)",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13052,
+        "occupationCategoryRefId": 19,
+        "noc": null,
+        "title": "کارشناس مهندسی بهره برداری",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      },
+      {
+        "id": 13053,
+        "occupationCategoryRefId": 1,
+        "noc": null,
+        "title": "کارشناس کنترل مدارک (DCC)",
+        "jobDescription": null,
+        "employmentRequirements": null,
+        "mainDuties": null,
+        "isEnabled": true,
+        "isTemp": false
+      }
+    ]
+  }
+]

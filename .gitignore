@@ -1,0 +1,74 @@
+# ==============================================================================
+# IranOilJob CV Copilot - Strict Zero-Risk .gitignore
+# Prevents any credentials, tokens, candidate PII, or local caches from reaching Git
+# ==============================================================================
+
+# --- 1. Sensitive Credentials & Authentication (CRITICAL) ---
+vault/auth/
+vault/auth/*
+credentials.json
+auth_token.json
+storage_state.json
+*.key
+*.pem
+.env
+.env.*
+!.env.example
+
+# --- 2. Databases & Real Candidate Information (PII) ---
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+vault/*.db
+vault/cv_copilot.db
+
+# --- 3. Candidate Downloaded Resumes (PDF & Office) ---
+vault/pdfs/
+vault/pdfs/*
+*.pdf
+!vault/synthetic_test_data/*.pdf
+*.docx
+*.doc
+
+# --- 4. Candidate Backups, Snapshots & Inspection Evidence ---
+vault/backups/
+vault/backups/*
+vault/schema/inspection_evidence/
+vault/schema/inspection_evidence/*
+vault/schema/samples/
+vault/schema/samples/*
+*.png
+*.jpg
+*.jpeg
+
+# --- 5. Python & Runtime Artifacts ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+ENV/
+
+# --- 6. Logs & Test Caches ---
+*.log
+.pytest_cache/
+.coverage
+htmlcov/
+
+# --- 7. IDE & OS Metadata ---
+.idea/
+.vscode/
+*.sublime-project
+*.sublime-workspace
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- 8. Temp Files ---
+scratch/
+tmp/
+*.tmp
