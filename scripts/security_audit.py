@@ -90,16 +90,26 @@ def main():
         if os.path.basename(file_path) == ".env":
             violations.append(f"Environment file staged: {file_path} (use .env.example instead)")
 
-        # 4. Content inspection for text files
+        # 4. Content inspection for text files (supports UTF-8, UTF-16, Latin-1)
         if os.path.exists(file_path) and not file_path.endswith((".png", ".jpg", ".pdf", ".ico", ".docx")):
             try:
-                with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
-                    content = f.read()
+                raw_bytes = Path(file_path).read_bytes()
+                content_candidates = []
+                for enc in ["utf-8", "utf-16", "latin-1"]:
+                    try:
+                        content_candidates.append(raw_bytes.decode(enc))
+                    except Exception:
+                        pass
+                # Null-byte stripped representation (handles binary / raw UTF-16)
+                content_candidates.append(raw_bytes.decode("latin-1", errors="ignore").replace("\x00", ""))
+
+                for c_text in content_candidates:
                     for sig in LEAK_SIGNATURES:
-                        # Allow this audit script itself to mention signatures in definition
-                        if sig in content and file_path != "scripts/security_audit.py":
-                            violations.append(f"Sensitive credential signature '{sig[:8]}***' detected inside {file_path}")
-            except Exception as e:
+                        if sig.lower() in c_text.lower() and file_path != "scripts/security_audit.py":
+                            msg = f"Sensitive credential signature '{sig[:8]}***' detected inside {file_path}"
+                            if msg not in violations:
+                                violations.append(msg)
+            except Exception:
                 pass
 
     if violations:
