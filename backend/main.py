@@ -46,13 +46,18 @@ class InjectRequest(BaseModel):
 class ConfigUpdateRequest(BaseModel):
     sandbox_mode: Optional[bool] = None
     write_dry_run: Optional[bool] = None
+    llm_provider: Optional[str] = None  # "local" | "antigravity_cli" | "openai_api"
     ai_model_name: Optional[str] = None
     ai_endpoint: Optional[str] = None
+    ai_api_key: Optional[str] = None
+    antigravity_cli_cmd: Optional[str] = None
+    ai_timeout_seconds: Optional[int] = None
     use_vision: Optional[bool] = None
 
 class SelectModelRequest(BaseModel):
     model_name: str
     use_vision: Optional[bool] = True
+    provider: Optional[str] = None
 
 # --- API Endpoints ---
 
@@ -79,8 +84,11 @@ def get_system_status(db: Session = Depends(get_db)):
         "write_dry_run": is_dry_run,
         "allowed_test_cv_ids": allowed_ids,
         "ai_model": ai_model,
+        "llm_provider": ai_client.provider,
         "use_vision": use_vision,
         "ai_server_online": ai_client.is_available(),
+        "lm_studio_online": ai_client.is_lm_studio_available(),
+        "antigravity_cli_online": ai_client.is_antigravity_cli_available(),
         "stats": {
             "total_cvs": total_cvs,
             "real_cvs": real_cvs,
@@ -100,7 +108,10 @@ def get_ai_models(db: Session = Depends(get_db)):
     use_vision = (str(vis_val).lower() == "true")
 
     return {
-        "online": ai_client.is_available(),
+        "online": (len(models) > 0 or ai_client.is_available()),
+        "provider": ai_client.provider,
+        "lm_studio_online": ai_client.is_lm_studio_available(),
+        "antigravity_cli_online": ai_client.is_antigravity_cli_available(),
         "current_model": curr_model,
         "use_vision": use_vision,
         "models": models
@@ -108,21 +119,28 @@ def get_ai_models(db: Session = Depends(get_db)):
 
 @app.post("/api/ai/select-model")
 def select_ai_model(req: SelectModelRequest, db: Session = Depends(get_db)):
+    provider = req.provider
+    if provider is None:
+        provider = "antigravity_cli" if req.model_name.startswith("agy:") else "local"
+    if provider not in ("local", "antigravity_cli", "openai_api"):
+        raise HTTPException(status_code=400, detail="llm_provider نامعتبر است.")
+
+    SystemConfigRepo.set_value(db, "llm_provider", provider)
     SystemConfigRepo.set_value(db, "ai_model_name", req.model_name)
     if req.use_vision is not None:
         SystemConfigRepo.set_value(db, "ai_use_vision", "true" if req.use_vision else "false")
     
     SystemLogger.success(
-        f"مدل فعال هوش مصنوعی به '{req.model_name}' تنظیم شد (بینایی ماشین: {'فعال' if req.use_vision else 'غیرفعال'}).",
+        f"مدل فعال هوش مصنوعی به '{req.model_name}' (سرویس‌دهنده: {provider}) تنظیم شد (بینایی ماشین: {'فعال' if req.use_vision else 'غیرفعال'}).",
         module="AI_CONFIG"
     )
     AuditLogRepo.log(
         db=db,
         action_type="AI_MODEL_CHANGED",
         status="SUCCESS",
-        details={"model_name": req.model_name, "use_vision": req.use_vision}
+        details={"model_name": req.model_name, "provider": provider, "use_vision": req.use_vision}
     )
-    return {"success": True, "model_name": req.model_name, "use_vision": req.use_vision}
+    return {"success": True, "model_name": req.model_name, "provider": provider, "use_vision": req.use_vision}
 
 @app.post("/api/ai/test-model")
 def test_ai_model(db: Session = Depends(get_db)):
@@ -581,10 +599,20 @@ def update_config(req: ConfigUpdateRequest, db: Session = Depends(get_db)):
         SystemConfigRepo.set_value(db, "sandbox_mode", "true" if req.sandbox_mode else "false")
     if req.write_dry_run is not None:
         SystemConfigRepo.set_value(db, "write_dry_run", "true" if req.write_dry_run else "false")
+    if req.llm_provider:
+        if req.llm_provider not in ("local", "antigravity_cli", "openai_api"):
+            raise HTTPException(status_code=400, detail="llm_provider باید یکی از مقادیر local, antigravity_cli یا openai_api باشد.")
+        SystemConfigRepo.set_value(db, "llm_provider", req.llm_provider)
     if req.ai_model_name:
         SystemConfigRepo.set_value(db, "ai_model_name", req.ai_model_name)
-    if req.ai_endpoint:
+    if req.ai_endpoint is not None:
         SystemConfigRepo.set_value(db, "ai_endpoint", req.ai_endpoint)
+    if req.ai_api_key is not None:
+        SystemConfigRepo.set_value(db, "ai_api_key", req.ai_api_key)
+    if req.antigravity_cli_cmd:
+        SystemConfigRepo.set_value(db, "antigravity_cli_cmd", req.antigravity_cli_cmd)
+    if req.ai_timeout_seconds is not None:
+        SystemConfigRepo.set_value(db, "ai_timeout_seconds", str(max(30, req.ai_timeout_seconds)))
     if req.use_vision is not None:
         SystemConfigRepo.set_value(db, "ai_use_vision", "true" if req.use_vision else "false")
     return {"success": True, "message": "تنظیمات سامانه با موفقیت به‌روزرسانی شد."}

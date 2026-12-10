@@ -4,6 +4,7 @@ import json
 import threading
 from pathlib import Path
 from typing import Optional, Dict, Any
+from backend.config import AI_TIMEOUT_SECONDS
 from backend.database.db import SessionLocal
 from backend.database.models import CvRecord
 from backend.database.repository import CvRecordRepo, CvBackupRepo
@@ -91,7 +92,7 @@ class AiQueueWorker:
     def process_single_cv(cls, cv_id: str) -> Dict[str, Any]:
         """
         Processes a single CV through AI extraction and conflict resolver.
-        Waits up to 5 minutes (300 seconds) for vision and reasoning models.
+        Waits up to 10 minutes (600 seconds) for vision and reasoning models.
         """
         worker = cls.get_instance()
         cv_id_str = str(cv_id)
@@ -128,7 +129,7 @@ class AiQueueWorker:
                 raise ValueError(f"فایل رزومه شخصی برای شناسه {cv_id_str} یافت نشد.")
 
             SystemLogger.info(
-                f"شروع استخراج هوش مصنوعی از رزومه شخصی کارجو #{cv_id_str} ({record.personal_filename or ''}) [مهلت: ۵ دقیقه]...",
+                f"شروع استخراج هوش مصنوعی از رزومه شخصی کارجو #{cv_id_str} ({record.personal_filename or ''}) [مهلت: ۱۰ دقیقه]...",
                 module="AI_WORKER"
             )
             CvRecordRepo.update_status(db, cv_id_str, "AI_PROCESSING")
@@ -164,7 +165,7 @@ class AiQueueWorker:
                 current_site_values=site_values,
                 schema_fields=fields_schema,
                 base64_images=images,
-                timeout=300
+                timeout=AI_TIMEOUT_SECONDS
             )
 
             res = ConflictResolver.process_ai_results(cv_id_str, ai_data, fields_schema)

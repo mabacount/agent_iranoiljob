@@ -121,11 +121,13 @@
                 <!-- LM Studio Connectivity Card -->
                 <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
                     <div class="flex items-center justify-between border-b border-slate-100 pb-4">
-                        <div class="flex items-center gap-3">
-                            <span id="lmStudioDot" class="w-3.5 h-3.5 rounded-full bg-emerald-500 shadow-sm animate-pulse"></span>
-                            <div>
-                                <h3 class="font-bold text-slate-800 text-sm">وضعیت سرور LM Studio (لوکال)</h3>
-                                <p class="text-xs text-slate-400 font-mono">http://127.0.0.1:1234/v1</p>
+                        <div class="flex items-center gap-4 flex-wrap">
+                            <div class="flex items-center gap-2.5">
+                                <span id="lmStudioDot" class="w-3.5 h-3.5 rounded-full bg-emerald-500 shadow-sm animate-pulse"></span>
+                                <div>
+                                    <h3 class="font-bold text-slate-800 text-sm">وضعیت سرور LM Studio و Antigravity CLI</h3>
+                                    <p id="aiProvidersStatusText" class="text-xs text-slate-400 font-mono">http://127.0.0.1:1234/v1 | agy CLI</p>
+                                </div>
                             </div>
                         </div>
                         <button onclick="loadAiModels()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-3 py-1.5 rounded-lg border border-slate-200 flex items-center gap-1.5 transition">
@@ -690,19 +692,28 @@
                 
                 // Update Model Pill
                 const modelPillText = document.getElementById('aiModelPillText');
-                modelPillText.innerText = `${data.ai_model} ${data.use_vision ? '(👁️ بینایی فعال)' : ''}`;
+                const isAgy = data.llm_provider === 'antigravity_cli' || (data.ai_model && data.ai_model.startsWith('agy:'));
+                const displayModel = isAgy ? `🤖 ${data.ai_model.replace(/^agy:/, '')}` : data.ai_model;
+                modelPillText.innerText = `${displayModel} ${(!isAgy && data.use_vision) ? '(👁️ بینایی فعال)' : ''}`;
 
                 // Update Stats
                 document.getElementById('statTotalCvs').innerText = data.stats.total_cvs;
                 document.getElementById('statReadyReview').innerText = data.stats.ready_review;
                 document.getElementById('statToyCvs').innerText = data.stats.toy_cvs;
 
-                // LM Studio indicator
+                // AI Provider indicator
                 const dot = document.getElementById('lmStudioDot');
                 if (data.ai_server_online) {
                     dot.className = "w-3.5 h-3.5 rounded-full bg-emerald-500 shadow-sm animate-pulse";
                 } else {
                     dot.className = "w-3.5 h-3.5 rounded-full bg-rose-500 shadow-sm";
+                }
+
+                const statusTextEl = document.getElementById('aiProvidersStatusText');
+                if (statusTextEl) {
+                    const lmStatus = data.lm_studio_online ? 'LM Studio: آنلاین ✅' : 'LM Studio: آفلاین ❌';
+                    const agyStatus = data.antigravity_cli_online ? 'Antigravity CLI (agy): آماده ✅' : 'Antigravity CLI: یافت نشد ❌';
+                    statusTextEl.innerText = `${lmStatus}  |  ${agyStatus}`;
                 }
 
                 return data;
@@ -721,20 +732,38 @@
                 const select = document.getElementById('modelSelect');
                 select.innerHTML = '';
 
-                if (!data.online || allModelsData.length === 0) {
-                    select.innerHTML = '<option value="">سرور LM Studio در دسترس نیست</option>';
+                if (allModelsData.length === 0) {
+                    select.innerHTML = '<option value="">هیچ مدلی یافت نشد (LM Studio و agy CLI در دسترس نیستند)</option>';
                     return;
                 }
 
-                allModelsData.forEach(m => {
+                const agyModels = allModelsData.filter(m => m.provider === 'antigravity_cli');
+                const localModels = allModelsData.filter(m => m.provider !== 'antigravity_cli');
+
+                const appendOption = (parent, m) => {
                     const opt = document.createElement('option');
                     opt.value = m.id;
-                    opt.innerText = `${m.has_vision ? '👁️ ' : ''}${m.has_thinking ? '🧠 ' : ''}${m.name}`;
-                    if (m.id === data.current_model) {
+                    const prefix = m.provider === 'antigravity_cli' ? '🤖 ' : `${m.has_vision ? '👁️ ' : ''}${m.has_thinking ? '🧠 ' : ''}`;
+                    opt.innerText = `${prefix}${m.name}`;
+                    if (m.is_current || m.id === data.current_model || (data.provider === 'antigravity_cli' && m.model_id === data.current_model)) {
                         opt.selected = true;
                     }
-                    select.appendChild(opt);
-                });
+                    parent.appendChild(opt);
+                };
+
+                if (agyModels.length > 0) {
+                    const agyGroup = document.createElement('optgroup');
+                    agyGroup.label = '🤖 Antigravity CLI (agy)';
+                    agyModels.forEach(m => appendOption(agyGroup, m));
+                    select.appendChild(agyGroup);
+                }
+
+                if (localModels.length > 0) {
+                    const localGroup = document.createElement('optgroup');
+                    localGroup.label = '💻 LM Studio (لوکال)';
+                    localModels.forEach(m => appendOption(localGroup, m));
+                    select.appendChild(localGroup);
+                }
 
                 document.getElementById('useVisionToggle').checked = !!data.use_vision;
                 onModelSelectChange();
@@ -771,6 +800,7 @@
         async function saveModelSelection() {
             const select = document.getElementById('modelSelect');
             const selectedId = select.value;
+            const modelObj = allModelsData.find(m => m.id === selectedId);
             const useVision = document.getElementById('useVisionToggle').checked;
 
             if (!selectedId) {
@@ -782,7 +812,11 @@
                 const res = await fetch('/api/ai/select-model', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ model_name: selectedId, use_vision: useVision })
+                    body: JSON.stringify({
+                        model_name: selectedId,
+                        use_vision: useVision,
+                        provider: modelObj ? modelObj.provider : undefined
+                    })
                 });
                 const data = await res.json();
                 if (data.success) {
