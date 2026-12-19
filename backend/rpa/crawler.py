@@ -1,167 +1,124 @@
+"""
+Live Resume Crawler & 6-Endpoint Synchronizer for IranOilJob CV Copilot v2.1 (Production 1).
+
+Fixes Audit Bugs:
+- #4: Uses official 6-value `SiteResumeStatus` enum (60, 30, 40, 50, 10, 20).
+- #16: Uses `CvRecordRepo.upsert_from_site_sync()` to capture `PRE_SYNC` snapshots and
+       protect operator review/approval states from re-crawl overwrites.
+- #20: Fetches complete 6-endpoint bundle (`GetById`, `EducationalRecord`, `StatusLog`,
+       `JobSeekerSkill`, `contactAccount`, `CourseDocument`) for every resume.
+- Preserves `secondOccupationId`, `secondOccupationTitle`, and `secondJobPositionTypeRefId`.
+"""
+
+from __future__ import annotations
+
 import os
-import re
-import json
-import requests
-from pathlib import Path
-from typing import List, Dict, Any, Optional
+from typing import Any, Dict, List, Optional
 import fitz  # PyMuPDF
 from playwright.sync_api import Page
-from backend.config import PDFS_DIR, ADMIN_CV_URL_PATTERN, API_BASE_URL, AUTH_TOKEN_PATH
+
+from backend.config import BASE_URL, LIVE_SYNC_ON_STARTUP, PDFS_DIR
 from backend.database.db import SessionLocal
-from backend.database.repository import CvRecordRepo, CvBackupRepo, CvFieldMappingRepo, AuditLogRepo
-from backend.security.credential_vault import CredentialVault
+from backend.database.repository import (
+    AuditLogRepo,
+    CvBackupRepo,
+    CvFieldMappingRepo,
+    CvRecordRepo,
+)
+from backend.rpa.api_client import IranOilJobApiClient
+from backend.rpa.cv_parser import build_canonical_resume, parse_candidate_fields
+from backend.schemas.canonical import (
+    LocalPipelineStatus,
+    PROTECTED_PIPELINE_STATUSES,
+    SITE_STATUS_LABELS_FA,
+    SiteResumeStatus,
+)
 from backend.security.system_logger import SystemLogger
-from backend.rpa.cv_parser import parse_candidate_fields
+
 
 class CvCrawler:
-    """
-    Crawls CV lists, captures CV URLs/IDs, downloads PDF files securely,
-    and validates PDF integrity with PyMuPDF.
-    """
+    """Fetches live resumes, 6-endpoint canonical bundles, and PDFs from iranoiljob.com."""
+
     @staticmethod
     def get_auth_token() -> str:
-        """
-        Retrieves valid access token from cache or executes API login.
-        """
-        # Try cache
-        if AUTH_TOKEN_PATH.exists():
-            try:
-                with open(AUTH_TOKEN_PATH, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                    if "token" in data and data["token"]:
-                        return data["token"]
-            except Exception:
-                pass
-
-        # Perform login via CredentialVault
-        username, password = CredentialVault.get_credentials()
-        if not username or not password:
-            raise ValueError("اطلاعات احراز هویت ادمین در سیستم یافت نشد.")
-
-        login_res = requests.post(
-            f"{API_BASE_URL}/account/login",
-            json={"username": username, "password": password},
-            timeout=20
-        )
-        if login_res.status_code != 200:
-            raise PermissionError(f"ورود به پنل ناموفق بود: HTTP {login_res.status_code}")
-
-        token_data = login_res.json()
-        token = token_data.get("token", {}).get("accessToken")
-        if not token:
-            raise PermissionError("توکن احراز هویت در پاسخ سرور یافت نشد.")
-
-        AUTH_TOKEN_PATH.parent.mkdir(parents=True, exist_ok=True)
-        with open(AUTH_TOKEN_PATH, "w", encoding="utf-8") as f:
-            json.dump({"token": token}, f)
-
-        return token
+        return IranOilJobApiClient().get_auth_token()
 
     @staticmethod
     def get_portal_statistics() -> Dict[str, Any]:
-        """
-        Retrieves real-time status statistics from the IranOilJob live API.
-        """
-        token = CvCrawler.get_auth_token()
-        headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
-        url = f"{API_BASE_URL}/Resume?Page=1&PageSize=1"
+        client = IranOilJobApiClient()
         try:
-            res = requests.get(url, headers=headers, timeout=20)
-            if res.status_code == 401:
-                if AUTH_TOKEN_PATH.exists():
-                    AUTH_TOKEN_PATH.unlink()
-                token = CvCrawler.get_auth_token()
-                headers["Authorization"] = f"Bearer {token}"
-                res = requests.get(url, headers=headers, timeout=20)
+            data = client.list_resumes(page=1, page_size=1)
+            return data.get("statusStatistics") or {}
+        except Exception as exc:
+            SystemLogger.warning(f"عدم موفقیت در دریافت آمار زنده پرتال: {exc}", module="CRAWLER")
+            return {}
 
-            if res.status_code == 200:
-                data = res.json()
-                return data.get("statusStatistics") or {}
-        except Exception as e:
-            SystemLogger.warning(f"عدم موفقیت در دریافت آمار زنده پرتال: {e}", module="CRAWLER")
-        return {}
+    @staticmethod
+    def sync_on_startup(limit: int = 30) -> Dict[str, Any]:
+        """Executes live site sync on app startup when `LIVE_SYNC_ON_STARTUP=true`."""
+        if not LIVE_SYNC_ON_STARTUP:
+            return {"success": True, "skipped": True, "message": "LIVE_SYNC_ON_STARTUP غیرفعال است."}
+        try:
+            return CvCrawler.sync_unreviewed_resumes(limit=limit, status_filter="AUTO")
+        except Exception as exc:
+            SystemLogger.warning(f"همگام‌سازی زنده اولیه ناموفق بود: {exc}", module="CRAWLER")
+            return {"success": False, "error": str(exc)}
 
     @staticmethod
     def sync_unreviewed_resumes(limit: int = 50, status_filter: str = "AUTO") -> Dict[str, Any]:
         """
-        Connects to IranOilJob REST API, fetches candidate resumes based on status_filter:
-        - "AUTO": Prefers unreviewed (Status=60); if empty (0 items), automatically falls back
-                  to latest registered resumes overall so the user/operator is never left empty-handed.
-        - "60": Unreviewed (بررسی‌نشده)
-        - "20": Awaiting final confirmation (در انتظار تایید نهایی)
-        - "30": Awaiting user answer (در انتظار پاسخ کاربر)
-        - "40": Admin approved (تایید شده)
-        - "ALL": Latest resumes regardless of status.
-        Downloads PDF files, verifies them with PyMuPDF, and stores canonical fields in SQLite.
+        Synchronizes resumes from iranoiljob.com using official 6 status codes:
+        - "AUTO": Tries `60` (بررسی نشده) first; if empty, falls back to latest overall (`ALL`).
+        - "60": بررسی نشده (NotReviewed)
+        - "30": در انتظار پاسخ کاربر (AwaitingUserAnswer)
+        - "40": در انتظار تایید (AwaitingConfirmation)
+        - "50": در انتظار تایید نهایی (AwaitingFinalConfirmation)
+        - "10": تایید شده (AdminApproved)
+        - "20": رد شده (AdminRejected)
+        - "ALL": جدیدترین رزومه‌های پرتال صرف‌نظر از وضعیت
         """
-        token = CvCrawler.get_auth_token()
-        headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
-
+        client = IranOilJobApiClient()
         actual_status = status_filter
-        items = []
+        items: List[Dict[str, Any]] = []
         total_on_site = 0
 
-        # Helper to safely fetch from API with 401 token retry
-        def fetch_api(target_url: str):
-            nonlocal token, headers
-            r = requests.get(target_url, headers=headers, timeout=25)
-            if r.status_code == 401:
-                if AUTH_TOKEN_PATH.exists():
-                    AUTH_TOKEN_PATH.unlink()
-                token = CvCrawler.get_auth_token()
-                headers["Authorization"] = f"Bearer {token}"
-                r = requests.get(target_url, headers=headers, timeout=25)
-            return r
-
         if status_filter == "AUTO":
-            # 1. Try Status=60 first
-            url_60 = f"{API_BASE_URL}/Resume?Page=1&PageSize={limit}&Status=60&SortDirection=desc&SortColumn=Id"
-            res_60 = fetch_api(url_60)
-            data_60 = res_60.json() if res_60.status_code == 200 else {}
-            items_60 = data_60.get("data", {}).get("result", [])
-            total_60 = data_60.get("data", {}).get("totalCount", 0)
-
-            if len(items_60) > 0:
+            data_60 = client.list_resumes(page=1, page_size=limit, status=SiteResumeStatus.NOT_REVIEWED)
+            items_60 = (data_60.get("data") or {}).get("result") or []
+            total_60 = (data_60.get("data") or {}).get("totalCount", 0)
+            if items_60:
                 items = items_60
                 total_on_site = total_60
-                actual_status = "60"
+                actual_status = str(int(SiteResumeStatus.NOT_REVIEWED))
             else:
-                # Status 60 is empty -> Fallback to latest overall
                 SystemLogger.info(
-                    "در حال حاضر هیچ رزومه‌ای در وضعیت «بررسی‌نشده (کد ۶۰)» روی سایت وجود ندارد (همگی توسط مدیر بررسی شده‌اند). سوییچ خودکار به دریافت جدیدترین رزومه‌های ثبت‌شده پرتال...",
-                    module="CRAWLER"
+                    "رزومه بررسی‌نشده (کد ۶۰) وجود ندارد؛ دریافت جدیدترین رزومه‌های ثبت‌شده پرتال...",
+                    module="CRAWLER",
                 )
-                url_latest = f"{API_BASE_URL}/Resume?Page=1&PageSize={limit}&SortDirection=desc&SortColumn=Id"
-                res_latest = fetch_api(url_latest)
-                data_latest = res_latest.json() if res_latest.status_code == 200 else {}
-                items = data_latest.get("data", {}).get("result", [])
-                total_on_site = data_latest.get("data", {}).get("totalCount", 0)
+                data_latest = client.list_resumes(page=1, page_size=limit, status=None)
+                items = (data_latest.get("data") or {}).get("result") or []
+                total_on_site = (data_latest.get("data") or {}).get("totalCount", 0)
                 actual_status = "LATEST_ALL"
-
         elif status_filter == "ALL":
-            url_all = f"{API_BASE_URL}/Resume?Page=1&PageSize={limit}&SortDirection=desc&SortColumn=Id"
-            res_all = fetch_api(url_all)
-            data_all = res_all.json() if res_all.status_code == 200 else {}
-            items = data_all.get("data", {}).get("result", [])
-            total_on_site = data_all.get("data", {}).get("totalCount", 0)
+            data_all = client.list_resumes(page=1, page_size=limit, status=None)
+            items = (data_all.get("data") or {}).get("result") or []
+            total_on_site = (data_all.get("data") or {}).get("totalCount", 0)
             actual_status = "ALL"
-
         else:
-            url_s = f"{API_BASE_URL}/Resume?Page=1&PageSize={limit}&Status={status_filter}&SortDirection=desc&SortColumn=Id"
-            res_s = fetch_api(url_s)
-            data_s = res_s.json() if res_s.status_code == 200 else {}
-            items = data_s.get("data", {}).get("result", [])
-            total_on_site = data_s.get("data", {}).get("totalCount", 0)
-            actual_status = str(status_filter)
+            code_int = int(status_filter)
+            data_s = client.list_resumes(page=1, page_size=limit, status=code_int)
+            items = (data_s.get("data") or {}).get("result") or []
+            total_on_site = (data_s.get("data") or {}).get("totalCount", 0)
+            actual_status = str(code_int)
 
-        if not items and status_filter == "60":
+        if not items and status_filter == str(int(SiteResumeStatus.NOT_REVIEWED)):
             return {
                 "success": True,
                 "indexed_count": 0,
                 "new_count": 0,
                 "total_on_site": 0,
                 "status_used": "60",
-                "message": "در حال حاضر کلیه رزومه‌های پرتال ایران اویل‌جاب بررسی شده‌اند و رزومه جدید بررسی‌نشده (کد ۶۰) وجود ندارد. پیشنهاد می‌شود گزینه «جدیدترین رزومه‌های سایت» یا «در انتظار تایید نهایی (کد ۲۰)» را انتخاب کنید."
+                "message": "در حال حاضر رزومه بررسی‌نشده (کد ۶۰) روی سایت وجود ندارد.",
             }
 
         os.makedirs(PDFS_DIR, exist_ok=True)
@@ -172,191 +129,193 @@ class CvCrawler:
         try:
             for item in items:
                 cv_id = str(item["id"])
-                js = item.get("jobSeeker") or {}
-                fname = js.get("firstName") or ""
-                lname = js.get("lastName") or ""
-                name = f"{fname} {lname}".strip() or f"کارجو #{cv_id}"
-                occ = item.get("occupationTitle")
-                if occ:
-                    name += f" ({occ})"
-
                 existing = CvRecordRepo.get(db, cv_id)
                 if not existing:
                     new_count += 1
 
-                # Fetch detailed CV data
-                det_res = requests.get(f"{API_BASE_URL}/Resume/GetById?Id={cv_id}", headers=headers, timeout=20)
-                detail_data = det_res.json() if det_res.status_code == 200 else item
+                # Fetch full 6-endpoint bundle (Audit Bug #20 fix)
+                try:
+                    bundle = client.fetch_full_resume_bundle(cv_id)
+                except Exception as exc:
+                    SystemLogger.warning(f"خطا در دریافت باندل کامل رزومه {cv_id}: {exc}", module="CRAWLER")
+                    bundle = {"resume_get_by_id": item}
 
-                # 1. Distinguish between Personal Uploaded CV and OilJob System Report
-                attachments = detail_data.get("attachments") or []
-                has_personal_cv = (len(attachments) > 0)
-                personal_pdf_path = None
-                personal_filename = None
-                oiljob_pdf_path = None
+                canonical = build_canonical_resume(bundle)
+                parsed_ui = parse_candidate_fields(bundle)
 
-                # Download Personal Resume (if uploaded by candidate)
+                applicant_name = canonical.identity.full_name or f"کارجو #{cv_id}"
+                if canonical.career.occupation_title:
+                    applicant_name = f"{applicant_name} ({canonical.career.occupation_title})"
+
+                # Download personal attachment & system report
+                has_personal_cv = len(canonical.attachments) > 0
+                personal_pdf_path: Optional[str] = None
+                personal_filename: Optional[str] = None
+                oiljob_pdf_path: Optional[str] = None
+
                 if has_personal_cv:
-                    personal_att = attachments[0]
-                    personal_filename = personal_att.get("originalFileName", "personal_cv.pdf")
-                    att_id = personal_att["id"]
-                    p_path = PDFS_DIR / f"{cv_id}_personal.pdf"
-                    r_att = requests.get(f"{API_BASE_URL}/resume/download/{att_id}", headers=headers, timeout=25)
-                    if r_att.status_code == 200 and len(r_att.content) > 500:
-                        with open(p_path, "wb") as f:
-                            f.write(r_att.content)
-                        personal_pdf_path = str(p_path)
+                    att = canonical.attachments[0]
+                    personal_filename = att.original_file_name or "personal_cv.pdf"
+                    if att.id is not None:
+                        try:
+                            raw_bytes = client.download_attachment(att.id, resume_id=cv_id)
+                            if raw_bytes and len(raw_bytes) > 200:
+                                ext = os.path.splitext(personal_filename)[1].lower() or ".pdf"
+                                p_path = PDFS_DIR / f"{cv_id}_personal{ext}"
+                                p_path.write_bytes(raw_bytes)
+                                personal_pdf_path = str(p_path)
+                        except Exception as exc:
+                            SystemLogger.warning(f"خطا در دانلود پیوست رزومه {cv_id}: {exc}", module="CRAWLER")
 
-                # Download IranOilJob System Generated Report (for viewer reference)
-                o_path = PDFS_DIR / f"{cv_id}_oiljob.pdf"
-                r_rep = requests.get(f"{API_BASE_URL}/resume/GetReport/{cv_id}", headers=headers, timeout=25)
-                if r_rep.status_code == 200 and len(r_rep.content) > 500:
-                    with open(o_path, "wb") as f:
-                        f.write(r_rep.content)
-                    oiljob_pdf_path = str(o_path)
+                try:
+                    rep_bytes = client.download_system_report(cv_id)
+                    if rep_bytes and len(rep_bytes) > 500:
+                        o_path = PDFS_DIR / f"{cv_id}_oiljob.pdf"
+                        o_path.write_bytes(rep_bytes)
+                        oiljob_pdf_path = str(o_path)
+                except Exception:
+                    pass
 
-                # Set primary AI reference path:
-                # IMPORTANT: If personal CV exists, use personal CV as ground truth!
-                # If no personal CV, use oiljob_pdf_path for viewing only (AI comparison not run).
                 primary_pdf_path = personal_pdf_path if (has_personal_cv and personal_pdf_path) else oiljob_pdf_path
 
-                # Validate PDF with PyMuPDF
                 is_valid_pdf = False
-                if primary_pdf_path and os.path.exists(primary_pdf_path):
+                if primary_pdf_path and os.path.exists(primary_pdf_path) and primary_pdf_path.lower().endswith(".pdf"):
                     try:
                         doc = fitz.open(primary_pdf_path)
-                        is_valid_pdf = (len(doc) > 0)
+                        is_valid_pdf = len(doc) > 0
                         doc.close()
                     except Exception:
                         is_valid_pdf = False
 
-                # Pipeline status:
-                # If personal CV exists -> wait in AI queue to extract & check discrepancies
-                # If NO personal CV exists -> directly ready for review (pure site data)
-                pipeline_status = "DOWNLOADED_WAITING_AI" if (has_personal_cv and is_valid_pdf) else "READY_FOR_REVIEW"
-
-                # Save / Upsert CvRecord
-                rec = CvRecordRepo.upsert(
-                    db=db,
-                    cv_id=cv_id,
-                    source_url=f"https://iranoiljob.com/admin/job-management/cv/{cv_id}",
-                    applicant_name=name,
-                    is_test_sandbox=False,
-                    file_path=primary_pdf_path,
-                    personal_pdf_path=personal_pdf_path,
-                    oiljob_pdf_path=oiljob_pdf_path,
-                    has_personal_cv=has_personal_cv,
-                    personal_filename=personal_filename,
-                    file_extension=".pdf",
-                    is_valid_pdf=is_valid_pdf,
-                    pipeline_status=pipeline_status
+                desired_pipeline_status = (
+                    LocalPipelineStatus.AI_QUEUED.value
+                    if (has_personal_cv or canonical.meta.site_status == SiteResumeStatus.NOT_REVIEWED)
+                    else LocalPipelineStatus.SYNCED.value
                 )
 
-                # Pre-action Golden Snapshot
+                rec = CvRecordRepo.upsert_from_site_sync(
+                    db=db,
+                    cv_id=cv_id,
+                    source_url=f"{BASE_URL}/admin/job-management/cv/{cv_id}",
+                    site_status=canonical.meta.site_status or SiteResumeStatus.NOT_REVIEWED,
+                    canonical_dict=canonical.model_dump(),
+                    raw_bundle_dict=bundle,
+                    applicant_name=applicant_name,
+                    job_seeker_id=canonical.meta.job_seeker_id,
+                    has_personal_cv=has_personal_cv,
+                    personal_pdf_path=personal_pdf_path,
+                    oiljob_pdf_path=oiljob_pdf_path,
+                    personal_filename=personal_filename,
+                    file_path=primary_pdf_path,
+                    is_valid_pdf=is_valid_pdf,
+                    desired_pipeline_status=desired_pipeline_status,
+                )
+
+                # Create initial baseline CvBackup if none exists
                 if not CvBackupRepo.has_verified_backup(db, cv_id):
                     CvBackupRepo.create(
                         db=db,
                         cv_id=cv_id,
                         dom_path=str(primary_pdf_path or ""),
                         screenshot_path="",
-                        form_state=detail_data,
-                        state_hash=f"golden_snapshot_{cv_id}"
+                        form_state=bundle,
+                        state_hash="",
+                        backup_type="PRE_ACTION_INITIAL",
                     )
 
-                # 2. IMMEDIATELY Parse and populate all canonical site fields into DB
-                # Operator sees ALL candidate fields immediately without waiting for AI!
-                parsed_candidate = parse_candidate_fields(detail_data)
-                initial_mappings = []
-                for fld in parsed_candidate["fields"]:
-                    cmp_state = "WAITING_AI" if has_personal_cv else "KEEP_SITE"
-                    initial_mappings.append({
-                        "field_key": fld["key"],
-                        "field_label_fa": fld["label_fa"],
-                        "category": fld["category"],
-                        "dom_selector": f"input[name='{fld['key']}']",
-                        "field_type": "text",
-                        "site_original_value": fld["value"] or "",
-                        "pdf_extracted_value": None if has_personal_cv else fld["value"],
-                        "pdf_confidence": 1.0 if not has_personal_cv else 0.0,
-                        "pdf_evidence_quote": "ثبت مستقیم در فرم پرتال (فاقد رزومه شخصی)" if not has_personal_cv else "",
-                        "comparison_state": cmp_state,
-                        "final_approved_value": fld["value"] if not has_personal_cv else None
-                    })
-                CvFieldMappingRepo.save_mappings(db, cv_id, initial_mappings)
+                # Do not overwrite operator field mappings if record is in a protected pipeline state
+                if rec.local_pipeline_status not in PROTECTED_PIPELINE_STATUSES:
+                    initial_mappings = []
+                    for fld in parsed_ui["fields"]:
+                        is_passthrough = bool(fld.get("read_only_passthrough"))
+                        cmp_state = (
+                            "READ_ONLY_PASSTHROUGH"
+                            if is_passthrough
+                            else ("WAITING_AI" if has_personal_cv else "KEEP_SITE")
+                        )
+                        initial_mappings.append(
+                            {
+                                "field_key": fld["key"],
+                                "field_label_fa": fld["label_fa"],
+                                "category": fld["category"],
+                                "dom_selector": f"input[name='{fld['key']}']",
+                                "field_type": "text",
+                                "site_original_value": fld["value"],  # Real None preserved
+                                "pdf_extracted_value": None,
+                                "pdf_confidence": 0.0,
+                                "pdf_evidence_quote": "",
+                                "comparison_state": cmp_state,
+                                "final_approved_value": fld["value"] if is_passthrough else None,
+                            }
+                        )
+                    CvFieldMappingRepo.save_mappings(db, cv_id, initial_mappings)
 
                 indexed_count += 1
-                if has_personal_cv:
-                    SystemLogger.info(f"رزومه #{cv_id} ({name}) دارای فایل شخصی ({personal_filename}) دریافت و در صف هوش مصنوعی قرار گرفت.", module="CRAWLER")
-                else:
-                    SystemLogger.info(f"رزومه #{cv_id} ({name}) فاقد فایل شخصی است؛ کلیه فیلدهای فرم سایت استخراج و آماده ممیزی شد.", module="CRAWLER")
 
             AuditLogRepo.log(
                 db=db,
-                action_type="LIVE_UNREVIEWED_SYNC",
+                action_type="LIVE_SITE_SYNC",
                 status="SUCCESS",
-                details={"indexed_count": indexed_count, "newly_discovered": new_count, "total_on_site": total_on_site, "status_filter": actual_status}
+                details={
+                    "indexed_count": indexed_count,
+                    "newly_discovered": new_count,
+                    "total_on_site": total_on_site,
+                    "status_filter": actual_status,
+                },
             )
 
-            status_label_fa = {
-                "AUTO": "خودکار هوشمند",
-                "LATEST_ALL": "جدیدترین رزومه‌های ثبت‌شده پرتال",
-                "ALL": "جدیدترین رزومه‌های پرتال",
-                "60": "بررسی‌نشده",
-                "20": "در انتظار تایید نهایی",
-                "30": "در انتظار پاسخ کاربر",
-                "40": "تایید شده ادمین"
-            }.get(actual_status, f"کد {actual_status}")
-
+            status_label_fa = (
+                SITE_STATUS_LABELS_FA.get(int(actual_status), f"کد {actual_status}")
+                if actual_status.isdigit()
+                else ("جدیدترین رزومه‌های پرتال" if actual_status in {"ALL", "LATEST_ALL"} else actual_status)
+            )
             SystemLogger.success(
-                f"مرحله ۱ پایان یافت: تعداد {indexed_count} رزومه از بخش «{status_label_fa}» دریافت و در صف هوش مصنوعی صف‌بندی شد.",
-                module="CRAWLER"
+                f"همگام‌سازی زنده تکمیل شد: {indexed_count} رزومه از بخش «{status_label_fa}» دریافت شد.",
+                module="CRAWLER",
             )
-
             return {
                 "success": True,
                 "indexed_count": indexed_count,
                 "new_count": new_count,
                 "total_on_site": total_on_site,
                 "status_used": actual_status,
-                "message": f"مرحله ۱ تکمیل شد: تعداد {indexed_count} رزومه از بخش «{status_label_fa}» با موفقیت دریافت و فایل‌های PDF دانلود شدند."
+                "message": f"تعداد {indexed_count} رزومه از بخش «{status_label_fa}» با باندل کامل ۶ اندپوینتی همگام‌سازی شد.",
             }
         finally:
             db.close()
+
+    # ------------------------------------------------------------------
+    # Preserved Playwright Helper Methods (Backward Compatibility)
+    # ------------------------------------------------------------------
     @staticmethod
     def extract_cv_links_from_page(page: Page) -> List[Dict[str, str]]:
-        """
-        Scans current page for all links matching the CV detail pattern:
-        r'/admin/job-management/cv/(\\d+)'
-        """
-        links_data = page.evaluate("""
-        () => {
-            const results = [];
-            const regex = /\\/admin\\/job-management\\/cv\\/(\\d+)/;
-            document.querySelectorAll('a[href]').forEach(a => {
-                const href = a.getAttribute('href');
-                const match = regex.exec(href);
-                if (match) {
-                    const row = a.closest('tr') || a.closest('.row') || a.closest('li');
-                    let name = '';
-                    if (row) {
-                        const nameEl = row.querySelector('.applicant-name, .title, td:nth-child(2)');
-                        if (nameEl) name = nameEl.innerText.trim();
+        links_data = page.evaluate(
+            """
+            () => {
+                const results = [];
+                const regex = /\\/admin\\/job-management\\/cv\\/(\\d+)/;
+                document.querySelectorAll('a[href]').forEach(a => {
+                    const href = a.getAttribute('href');
+                    const match = regex.exec(href);
+                    if (match) {
+                        const row = a.closest('tr') || a.closest('.row') || a.closest('li');
+                        let name = '';
+                        if (row) {
+                            const nameEl = row.querySelector('.applicant-name, .title, td:nth-child(2)');
+                            if (nameEl) name = nameEl.innerText.trim();
+                        }
+                        results.push({
+                            cv_id: match[1],
+                            url: a.href,
+                            applicant_name: name || a.innerText.trim()
+                        });
                     }
-                    results.push({
-                        cv_id: match[1],
-                        url: a.href,
-                        applicant_name: name || a.innerText.trim()
-                    });
-                }
-            });
-            return results;
-        }
-        """)
-
-        # Deduplicate by cv_id
-        unique_links = {}
-        for item in links_data:
-            unique_links[item["cv_id"]] = item
+                });
+                return results;
+            }
+            """
+        )
+        unique_links = {item["cv_id"]: item for item in links_data}
         return list(unique_links.values())
 
     @staticmethod
@@ -366,14 +325,13 @@ class CvCrawler:
         try:
             for item in cv_list:
                 cv_id = item["cv_id"]
-                existing = CvRecordRepo.get(db, cv_id)
-                if not existing:
+                if not CvRecordRepo.get(db, cv_id):
                     CvRecordRepo.upsert(
                         db=db,
                         cv_id=cv_id,
                         source_url=item["url"],
                         applicant_name=item.get("applicant_name"),
-                        pipeline_status="DISCOVERED"
+                        local_pipeline_status=LocalPipelineStatus.NEW.value,
                     )
                     new_count += 1
             if new_count > 0:
@@ -381,59 +339,44 @@ class CvCrawler:
                     db=db,
                     action_type="CRAWLER_DISCOVERY",
                     status="SUCCESS",
-                    details={"newly_discovered": new_count}
+                    details={"newly_discovered": new_count},
                 )
         finally:
             db.close()
         return new_count
 
     @staticmethod
-    def download_and_validate_cv_file(page: Page, cv_id: str, download_url: Optional[str] = None) -> Dict[str, Any]:
-        """
-        Downloads the CV file from the CV page, validates PDF header with fitz,
-        and updates DB status to DOWNLOADED_WAITING_AI or FORMAT_ERROR.
-        """
+    def download_and_validate_cv_file(
+        page: Page, cv_id: str, download_url: Optional[str] = None
+    ) -> Dict[str, Any]:
         os.makedirs(PDFS_DIR, exist_ok=True)
         cv_id_str = str(cv_id)
         target_path = PDFS_DIR / f"{cv_id_str}.pdf"
-
         db = SessionLocal()
         try:
-            # If download_url not given, search download/resume button on page
             if not download_url:
-                download_url = page.evaluate("""
-                () => {
-                    const dlBtn = document.querySelector('a[download], a[href*="download"], a[href*="resume"], a[href*=".pdf"]');
-                    return dlBtn ? dlBtn.href : null;
-                }
-                """)
+                download_url = page.evaluate(
+                    """
+                    () => {
+                        const dlBtn = document.querySelector('a[download], a[href*="download"], a[href*="resume"], a[href*=".pdf"]');
+                        return dlBtn ? dlBtn.href : null;
+                    }
+                    """
+                )
+            if not download_url:
+                CvRecordRepo.update_status(db, cv_id_str, LocalPipelineStatus.AI_FAILED.value, error_message="No download link found")
+                return {"success": False, "error": "No download link found"}
 
-            if download_url:
-                # Use browser request context to fetch with active cookies
-                response = page.context.request.get(download_url)
-                if response.status == 200:
-                    with open(target_path, "wb") as f:
-                        f.write(response.body())
-                else:
-                    CvRecordRepo.update_status(db, cv_id_str, "FORMAT_ERROR", error_message=f"HTTP {response.status}")
-                    return {"success": False, "status": "FORMAT_ERROR", "error": f"HTTP {response.status}"}
-            else:
-                # If no download URL detected, mark for review
-                CvRecordRepo.update_status(db, cv_id_str, "FORMAT_ERROR", error_message="No download link found on page")
-                return {"success": False, "status": "FORMAT_ERROR", "error": "No download link found"}
+            response = page.context.request.get(download_url)
+            if response.status != 200:
+                CvRecordRepo.update_status(db, cv_id_str, LocalPipelineStatus.AI_FAILED.value, error_message=f"HTTP {response.status}")
+                return {"success": False, "error": f"HTTP {response.status}"}
 
-            # Validate with PyMuPDF
-            is_valid = False
-            page_count = 0
-            try:
-                doc = fitz.open(str(target_path))
-                page_count = len(doc)
-                is_valid = page_count > 0
-                doc.close()
-            except Exception as e:
-                is_valid = False
-
-            if is_valid:
+            target_path.write_bytes(response.body())
+            doc = fitz.open(str(target_path))
+            page_count = len(doc)
+            doc.close()
+            if page_count > 0:
                 CvRecordRepo.upsert(
                     db=db,
                     cv_id=cv_id_str,
@@ -441,11 +384,9 @@ class CvCrawler:
                     file_path=str(target_path),
                     file_extension=".pdf",
                     is_valid_pdf=True,
-                    pipeline_status="DOWNLOADED_WAITING_AI"
+                    local_pipeline_status=LocalPipelineStatus.AI_QUEUED.value,
                 )
-                return {"success": True, "status": "DOWNLOADED_WAITING_AI", "pages": page_count, "path": str(target_path)}
-            else:
-                CvRecordRepo.update_status(db, cv_id_str, "FORMAT_ERROR", error_message="Corrupted or invalid PDF header")
-                return {"success": False, "status": "FORMAT_ERROR", "error": "Invalid PDF header"}
+                return {"success": True, "pages": page_count, "path": str(target_path)}
+            return {"success": False, "error": "Invalid PDF"}
         finally:
             db.close()
