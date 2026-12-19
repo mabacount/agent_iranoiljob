@@ -268,7 +268,7 @@ class AiQueueWorker:
                     "email": canonical.contact.email,
                     "occupationTitle": canonical.career.occupation_title,
                     "secondOccupationTitle": canonical.career.second_occupation_title,
-                    "stateCity": " ".join(filter(None, [canonical.contact.state_title, canonical.contact.city_title])) or None,
+                    "stateCity": " ".join(filter(None, [canonical.identity.state_title, canonical.identity.city_title])) or None,
                     "aboutMe": canonical.descriptions.job_seeker_description_html,
                 }
                 ai_data = ai_client.analyze_cv(

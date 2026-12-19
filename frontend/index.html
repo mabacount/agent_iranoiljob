@@ -58,6 +58,10 @@
         html.dark .bg-rose-50 { background-color: #4c0519 !important; color: #fecdd3 !important; }
         html.dark .bg-emerald-50 { background-color: #064e3b !important; color: #a7f3d0 !important; }
         html.dark ::-webkit-scrollbar-track { background: #1e293b; }
+        html.dark .bg-blue-50 { background-color: #172554 !important; color: #93c5fd !important; }
+        html.dark .bg-purple-50 { background-color: #3b0764 !important; color: #d8b4fe !important; }
+        html.dark .bg-lime-50 { background-color: #1a2e05 !important; color: #bef264 !important; }
+        html.dark .bg-slate-200 { background-color: #334155 !important; color: #e2e8f0 !important; }
         html.dark ::-webkit-scrollbar-thumb { background: #475569; }
     </style>
 </head>
@@ -116,6 +120,37 @@
 
     <!-- Toast Notification Banner -->
     <div id="toastBanner" class="hidden fixed bottom-4 left-4 z-50 max-w-md px-4 py-3 rounded-xl shadow-lg text-xs font-bold text-white bg-slate-900"></div>
+
+    <!-- Live Portal Statistics Strip (7 Official Site Counters) -->
+    <div id="portalStatsBar" class="bg-white border-b border-slate-200 px-5 py-2 shrink-0 flex items-center justify-between gap-2 overflow-x-auto">
+        <div class="flex items-center gap-2 text-xs shrink-0">
+            <span class="font-bold text-slate-600">آمار زنده پرتال:</span>
+            <button onclick="syncPortalWithStatus('ALL')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold flex items-center gap-1.5" title="همگام‌سازی جدیدترین رزومه‌ها">
+                <span>همه</span><span id="pStatAll" class="mono text-teal-700">—</span>
+            </button>
+            <button onclick="syncPortalWithStatus('60')" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 font-bold flex items-center gap-1.5" title="همگام‌سازی بررسی‌نشده (۶۰)">
+                <span>بررسی نشده</span><span id="pStatNotReviewed" class="mono">—</span>
+            </button>
+            <button onclick="syncPortalWithStatus('30')" class="px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-800 font-bold flex items-center gap-1.5" title="همگام‌سازی در انتظار پاسخ کاربر (۳۰)">
+                <span>در انتظار پاسخ کاربر</span><span id="pStatAwaitingUser" class="mono">—</span>
+            </button>
+            <button onclick="syncPortalWithStatus('40')" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold flex items-center gap-1.5" title="همگام‌سازی در انتظار تایید (۴۰)">
+                <span>در انتظار تایید</span><span id="pStatAwaitingConfirm" class="mono">—</span>
+            </button>
+            <button onclick="syncPortalWithStatus('50')" class="px-2.5 py-1 rounded-lg bg-lime-50 hover:bg-lime-100 text-lime-800 font-bold flex items-center gap-1.5" title="همگام‌سازی در انتظار تایید نهایی (۵۰)">
+                <span>در انتظار تایید نهایی</span><span id="pStatAwaitingFinal" class="mono">—</span>
+            </button>
+            <button onclick="syncPortalWithStatus('10')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold flex items-center gap-1.5" title="همگام‌سازی تایید شده (۱۰)">
+                <span>تایید شده</span><span id="pStatApproved" class="mono">—</span>
+            </button>
+            <button onclick="syncPortalWithStatus('20')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-800 font-bold flex items-center gap-1.5" title="همگام‌سازی رد شده (۲۰)">
+                <span>رد شده</span><span id="pStatRejected" class="mono">—</span>
+            </button>
+        </div>
+        <button onclick="loadPortalStats()" class="px-2.5 py-1 bg-slate-200 hover:bg-slate-300 text-slate-700 text-[11px] font-bold rounded-lg shrink-0">
+            🔄 بروزرسانی آمار پرتال
+        </button>
+    </div>
 
     <!-- Main Content Container -->
     <main class="flex-1 overflow-hidden flex flex-col">
@@ -444,21 +479,42 @@ async function loadSystemStatus() {
     }
 }
 
-async function syncPortalResumes() {
+async function loadPortalStats() {
     try {
-        showToast('در حال همگام‌سازی رزومه‌ها از پرتال...');
-        const res = await apiFetch('/api/sync/unreviewed?limit=25&status=AUTO', { method: 'POST' });
+        const raw = await apiFetch('/api/sync/portal-stats');
+        const s = raw.stats || raw || {};
+        const fmt = v => (v === undefined || v === null) ? '—' : Number(v).toLocaleString('fa-IR');
+        document.getElementById('pStatAll').textContent = fmt(s.All ?? s.all);
+        document.getElementById('pStatNotReviewed').textContent = fmt(s.NotReviewed ?? s.notReviewed);
+        document.getElementById('pStatAwaitingUser').textContent = fmt(s.AwaitingUserAnswer ?? s.awaitingUserAnswer);
+        document.getElementById('pStatAwaitingConfirm').textContent = fmt(s.AwaitingConfirmation ?? s.awaitingConfirmation);
+        document.getElementById('pStatAwaitingFinal').textContent = fmt(s.AwaitingFinalConfirmation ?? s.awaitingFinalConfirmation);
+        document.getElementById('pStatApproved').textContent = fmt(s.AdminApproved ?? s.adminApproved);
+        document.getElementById('pStatRejected').textContent = fmt(s.AdminRejected ?? s.adminRejected);
+    } catch (err) {
+        console.warn('Portal stats load error:', err);
+    }
+}
+
+async function syncPortalWithStatus(statusCode = 'AUTO') {
+    try {
+        showToast(`در حال همگام‌سازی رزومه‌ها از پرتال (وضعیت: ${statusCode})...`);
+        const res = await apiFetch(`/api/sync/unreviewed?limit=25&status=${encodeURIComponent(statusCode)}`, { method: 'POST' });
         const syncedCount = res.synced_count ?? res.total_fetched ?? res.count ?? 0;
-        // Reset filters so newly synced resumes (e.g., newest portal resumes when status 60 is empty) appear immediately
-        document.getElementById('filterSiteStatus').value = '';
+        document.getElementById('filterSiteStatus').value = (statusCode === 'AUTO' || statusCode === 'ALL') ? '' : statusCode;
         document.getElementById('filterSubStatus').value = '';
         document.getElementById('cvSearchInput').value = '';
         await loadSystemStatus();
+        await loadPortalStats();
         await loadCvList();
-        showToast(`همگام‌سازی انجام شد (${syncedCount} مورد) و لیست کارتابل بروزرسانی شد.`);
+        showToast(`همگام‌سازی انجام شد (${syncedCount} مورد) و کارتابل بروزرسانی شد.`);
     } catch (err) {
         showToast(`خطا در همگام‌سازی: ${err.message}`, true);
     }
+}
+
+async function syncPortalResumes() {
+    return syncPortalWithStatus('AUTO');
 }
 
 async function toggleAiQueue() {
@@ -1121,6 +1177,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const savedTheme = localStorage.getItem('ioj_theme');
     applyDarkMode(savedTheme === 'dark');
     await loadSystemStatus();
+    loadPortalStats();
     await loadCvList();
     setInterval(loadSystemStatus, 15000);
 });
