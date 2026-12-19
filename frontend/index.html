@@ -17,6 +17,48 @@
         .tab-btn:hover:not(.active) { color: #0f172a; background-color: #f8fafc; }
         .badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 9999px; font-size: 11px; font-weight: 700; }
         .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
+        /* Dark Mode Theme Overrides */
+        html.dark body { background-color: #0f172a; color: #e2e8f0; }
+        html.dark header,
+        html.dark nav,
+        html.dark aside,
+        html.dark .bg-white { background-color: #1e293b !important; color: #e2e8f0; }
+        html.dark .bg-slate-50 { background-color: #0f172a !important; }
+        html.dark .bg-slate-100 { background-color: #0f172a !important; }
+        html.dark .border-slate-200,
+        html.dark .border-slate-300,
+        html.dark .border-slate-100 { border-color: #334155 !important; }
+        html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: #334155 !important; }
+        html.dark .text-slate-900,
+        html.dark .text-slate-800 { color: #f1f5f9 !important; }
+        html.dark .text-slate-700,
+        html.dark .text-slate-600 { color: #cbd5e1 !important; }
+        html.dark .text-slate-500,
+        html.dark .text-slate-400 { color: #94a3b8 !important; }
+        html.dark input,
+        html.dark select,
+        html.dark textarea {
+            background-color: #0f172a !important;
+            color: #f1f5f9 !important;
+            border-color: #475569 !important;
+        }
+        html.dark .tab-btn.active {
+            background-color: #134e4a !important;
+            color: #5eead4 !important;
+            border-bottom-color: #14b8a6 !important;
+        }
+        html.dark .tab-btn:hover:not(.active) {
+            background-color: #334155 !important;
+            color: #f8fafc !important;
+        }
+        html.dark .hover\:bg-slate-50:hover { background-color: #334155 !important; }
+        html.dark .bg-teal-50 { background-color: #134e4a !important; }
+        html.dark .bg-amber-50 { background-color: #451a03 !important; color: #fde68a !important; }
+        html.dark .bg-rose-50 { background-color: #4c0519 !important; color: #fecdd3 !important; }
+        html.dark .bg-emerald-50 { background-color: #064e3b !important; color: #a7f3d0 !important; }
+        html.dark ::-webkit-scrollbar-track { background: #1e293b; }
+        html.dark ::-webkit-scrollbar-thumb { background: #475569; }
     </style>
 </head>
 <body class="bg-slate-100 text-slate-800 h-screen flex flex-col overflow-hidden">
@@ -46,6 +88,9 @@
             </button>
             <button id="btnQueueToggle" onclick="toggleAiQueue()" class="px-3 py-1.5 bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold rounded-lg transition">
                 توقف صف AI
+            </button>
+            <button id="btnThemeToggle" onclick="toggleDarkMode()" class="px-2.5 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold rounded-lg transition" title="تغییر تم روشن / تاریک">
+                🌙 دارک مود
             </button>
         </div>
     </header>
@@ -280,11 +325,15 @@
 
             <!-- Live System & Audit Logs -->
             <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2">
-                <div class="flex items-center justify-between">
+                <div class="flex items-center justify-between flex-wrap gap-2">
                     <h2 class="font-bold text-sm text-slate-800">لاگ‌های زنده سیستم و ممیزی (Audit Trail)</h2>
-                    <button onclick="loadLogsAndAudit()" class="px-3 py-1 bg-slate-700 text-white text-xs font-bold rounded-lg">بروزرسانی</button>
+                    <div class="flex items-center gap-1.5">
+                        <button onclick="copySystemLogs()" class="px-3 py-1 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-lg">📋 کپی لاگ</button>
+                        <button onclick="clearSystemLogs()" class="px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-lg">🗑️ پاک کردن لاگ</button>
+                        <button onclick="loadLogsAndAudit()" class="px-3 py-1 bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold rounded-lg">بروزرسانی</button>
+                    </div>
                 </div>
-                <div id="systemLogsContainer" class="max-h-64 overflow-y-auto bg-slate-900 text-slate-100 rounded-xl p-3 mono text-[11px] space-y-1"></div>
+                <div id="systemLogsContainer" class="max-h-64 overflow-y-auto bg-slate-950 text-slate-100 rounded-xl p-3 mono text-[11px] space-y-1 select-text cursor-text"></div>
             </div>
         </section>
     </main>
@@ -374,6 +423,22 @@ async function loadSystemStatus() {
 
         const qBtn = document.getElementById('btnQueueToggle');
         qBtn.textContent = gStatus.ai_queue.is_paused ? 'ادامه صف AI' : 'توقف صف AI';
+
+        // Update per-status counts inside the 6-status dropdown so operator sees where CVs are
+        const bySt = gStatus.counts?.by_site_status || {};
+        const sel = document.getElementById('filterSiteStatus');
+        const labels = {
+            '': `همه ۶ وضعیت سایت (${gStatus.counts.total_cvs || 0})`,
+            '60': `۶۰ — بررسی نشده (${bySt['60'] || 0})`,
+            '30': `۳۰ — در انتظار پاسخ کاربر (${bySt['30'] || 0})`,
+            '40': `۴۰ — در انتظار تایید (${bySt['40'] || 0})`,
+            '50': `۵۰ — در انتظار تایید نهایی (${bySt['50'] || 0})`,
+            '10': `۱۰ — تایید شده (${bySt['10'] || 0})`,
+            '20': `۲۰ — رد شده (${bySt['20'] || 0})`,
+        };
+        Array.from(sel.options).forEach(opt => {
+            if (labels[opt.value] !== undefined) opt.textContent = labels[opt.value];
+        });
     } catch (err) {
         showToast(`خطا در دریافت وضعیت سیستم: ${err.message}`, true);
     }
@@ -381,11 +446,16 @@ async function loadSystemStatus() {
 
 async function syncPortalResumes() {
     try {
-        showToast('در حال همگام‌سازی رزومه‌های بررسی‌نشده از پرتال...');
+        showToast('در حال همگام‌سازی رزومه‌ها از پرتال...');
         const res = await apiFetch('/api/sync/unreviewed?limit=25&status=AUTO', { method: 'POST' });
-        showToast(`همگام‌سازی انجام شد (${res.synced_count ?? res.count ?? 0} مورد).`);
+        const syncedCount = res.synced_count ?? res.total_fetched ?? res.count ?? 0;
+        // Reset filters so newly synced resumes (e.g., newest portal resumes when status 60 is empty) appear immediately
+        document.getElementById('filterSiteStatus').value = '';
+        document.getElementById('filterSubStatus').value = '';
+        document.getElementById('cvSearchInput').value = '';
         await loadSystemStatus();
         await loadCvList();
+        showToast(`همگام‌سازی انجام شد (${syncedCount} مورد) و لیست کارتابل بروزرسانی شد.`);
     } catch (err) {
         showToast(`خطا در همگام‌سازی: ${err.message}`, true);
     }
@@ -985,6 +1055,9 @@ async function loadLogsAndAudit() {
     try {
         const data = await apiFetch('/api/logs?limit=60');
         const logs = data.logs || [];
+        gLastLogsText = logs.map(l =>
+            `[${l.timestamp || ''}] [${l.level || 'INFO'}] [${l.module || 'SYS'}] ${l.message || ''}`
+        ).join('\n');
         container.innerHTML = logs.map(l =>
             `<div>[${escapeHtml(l.timestamp || '')}] [${escapeHtml(l.level || 'INFO')}] [${escapeHtml(l.module || 'SYS')}] ${escapeHtml(l.message || '')}</div>`
         ).join('') || '<div class="text-slate-400">لاگی ثبت نشده است.</div>';
@@ -996,7 +1069,57 @@ async function loadLogsAndAudit() {
 // ============================================================================
 // Initial Bootstrap
 // ============================================================================
+let gLastLogsText = '';
+
+function applyDarkMode(isDark) {
+    document.documentElement.classList.toggle('dark', !!isDark);
+    const btn = document.getElementById('btnThemeToggle');
+    if (btn) btn.textContent = isDark ? '☀️ تم روشن' : '🌙 دارک مود';
+}
+
+function toggleDarkMode() {
+    const nextDark = !document.documentElement.classList.contains('dark');
+    localStorage.setItem('ioj_theme', nextDark ? 'dark' : 'light');
+    applyDarkMode(nextDark);
+}
+
+async function copySystemLogs() {
+    const text = gLastLogsText || document.getElementById('systemLogsContainer')?.innerText || '';
+    if (!text.trim()) {
+        showToast('لاگی برای کپی کردن وجود ندارد.', true);
+        return;
+    }
+    try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+        } else {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+        }
+        showToast('متن لاگ‌ها با موفقیت در کلیپ‌بورد کپی شد.');
+    } catch (err) {
+        showToast(`خطا در کپی لاگ: ${err.message}`, true);
+    }
+}
+
+async function clearSystemLogs() {
+    try {
+        await apiFetch('/api/logs/clear', { method: 'POST' });
+        gLastLogsText = '';
+        document.getElementById('systemLogsContainer').innerHTML = '<div class="text-slate-400">لاگ‌ها پاک شدند.</div>';
+        showToast('لاگ‌های سیستم پاک شدند.');
+    } catch (err) {
+        showToast(`خطا در پاک کردن لاگ: ${err.message}`, true);
+    }
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
+    const savedTheme = localStorage.getItem('ioj_theme');
+    applyDarkMode(savedTheme === 'dark');
     await loadSystemStatus();
     await loadCvList();
     setInterval(loadSystemStatus, 15000);

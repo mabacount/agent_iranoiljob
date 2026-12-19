@@ -58,7 +58,12 @@ from backend.schemas.canonical import (
     SITE_STATUS_LABELS_FA,
     SiteResumeStatus,
 )
-from backend.security.sandbox_guard import SandboxGuard
+from backend.security.sandbox_guard import (
+    BackupMissingError,
+    OperatorApprovalMissingError,
+    SandboxSecurityError,
+    check_can_mutate,
+)
 from backend.security.system_logger import SystemLogger
 from backend.worker.ai_queue_worker import AiQueueWorker
 from backend.worker.snapshot_lifecycle_worker import SnapshotLifecycleWorker
@@ -326,6 +331,12 @@ def update_config(req: ConfigUpdateRequest, db: Session = Depends(get_db)):
 @app.get("/api/logs")
 def get_system_logs(limit: int = 80, level: Optional[str] = None):
     return {"logs": SystemLogger.get_recent_logs(limit=limit, level=level)}
+
+
+@app.post("/api/logs/clear")
+def clear_system_logs():
+    SystemLogger.clear()
+    return {"status": "ok", "message": "لاگ‌های حافظه پاک شدند."}
 
 
 @app.get("/api/audit")
@@ -617,12 +628,10 @@ def inject_to_site(cv_id: str, req: InjectRequest, db: Session = Depends(get_db)
 
     is_dry = SystemConfigRepo.is_dry_run(db) if req.dry_run is None else bool(req.dry_run)
     if not is_dry:
-        SandboxGuard.assert_write_allowed(db, str(cv_id))
-        if rec.local_pipeline_status != "APPROVED_BY_OPERATOR" and rec.operator_approved_at is None:
-            raise HTTPException(
-                status_code=403,
-                detail="قفل HITL فعال است: پیش از نوشتن زنده روی سایت، تایید صریح اپراتور روی پیش‌نمایش Diff الزامی است.",
-            )
+        try:
+            check_can_mutate(str(cv_id), db=db, require_operator_approval=True, allow_rollback=False)
+        except (SandboxSecurityError, BackupMissingError, OperatorApprovalMissingError) as exc:
+            raise HTTPException(status_code=403, detail=str(exc))
 
     return CvWriter.apply_approved_changes(
         cv_id=str(cv_id),
@@ -635,7 +644,10 @@ def inject_to_site(cv_id: str, req: InjectRequest, db: Session = Depends(get_db)
 def change_cv_status(cv_id: str, req: ChangeStatusRequest, db: Session = Depends(get_db)):
     is_dry = SystemConfigRepo.is_dry_run(db) if req.dry_run is None else bool(req.dry_run)
     if not is_dry:
-        SandboxGuard.assert_write_allowed(db, str(cv_id))
+        try:
+            check_can_mutate(str(cv_id), db=db, require_operator_approval=False, allow_rollback=False)
+        except (SandboxSecurityError, BackupMissingError, OperatorApprovalMissingError) as exc:
+            raise HTTPException(status_code=403, detail=str(exc))
     res = CvWriter.change_status_on_site(cv_id=str(cv_id), status_code=req.status_code, dry_run=is_dry)
     if req.app_sub_status:
         CvRecordRepo.update_status(
@@ -652,7 +664,10 @@ def change_cv_status(cv_id: str, req: ChangeStatusRequest, db: Session = Depends
 def rollback_cv(cv_id: str, req: RollbackRequest, db: Session = Depends(get_db)):
     is_dry = SystemConfigRepo.is_dry_run(db) if req.dry_run is None else bool(req.dry_run)
     if not is_dry:
-        SandboxGuard.assert_write_allowed(db, str(cv_id))
+        try:
+            check_can_mutate(str(cv_id), db=db, require_operator_approval=False, allow_rollback=True)
+        except (SandboxSecurityError, BackupMissingError, OperatorApprovalMissingError) as exc:
+            raise HTTPException(status_code=403, detail=str(exc))
     return CvWriter.rollback_to_snapshot(
         cv_id=str(cv_id),
         snapshot_id=req.snapshot_id,
