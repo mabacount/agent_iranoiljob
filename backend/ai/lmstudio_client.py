@@ -1,36 +1,65 @@
-import re
+"""
+Multi-Provider AI Client (Production 1 — v2.1).
+
+Preserves healthy multi-provider architecture:
+- `local`: LM Studio / Ollama (OpenAI-compatible local server, Vision-capable)
+- `antigravity_cli`: Antigravity CLI (`agy`) executed via subprocess
+- `openai_api`: Standard OpenAI-Compatible / OpenRouter API
+- Default timeout: `AI_TIMEOUT_SECONDS = 600` (10 minutes).
+
+Critical Production 1 Audit Fixes:
+- ZERO fake 95% regex fallback: `_fallback_rule_based_extractor` is COMPLETELY REMOVED.
+  When AI is unavailable, times out, or returns invalid JSON, this client returns an
+  explicit failure structure (`ai_failed=True`, `overall_extraction_confidence=0.0`)
+  so `rules_engine.py` routes safely to `40 / hitl_unreadable_pdf` or `40 / hitl_red_flag`.
+- Multi-page Vision support: sends up to `AI_MAX_VISION_PAGES` (default 6) pages as
+  `image_url` blocks for OpenAI-compatible Vision endpoints, and writes temporary PNG
+  files for `antigravity_cli` when scanned PDFs require visual inspection.
+- Unified Auth Headers: `_build_headers()` attaches `Authorization: Bearer <api_key>`
+  consistently across `test_model_response`, `analyze_cv`, and `evaluate_profile_photo`.
+"""
+
+from __future__ import annotations
+
 import json
-import time
+import re
 import shutil
 import subprocess
+import time
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
 import requests
-from typing import Dict, Any, Optional, List
+
+from backend.ai.pdf_processor import PdfProcessor
+from backend.ai.prompts import (
+    PHOTO_MODERATION_SYSTEM_PROMPT,
+    build_comparison_prompt,
+    build_system_prompt,
+    get_structured_response_format,
+)
 from backend.config import (
-    DEFAULT_LLM_PROVIDER,
+    AI_MAX_VISION_PAGES,
     AI_TIMEOUT_SECONDS,
-    LM_STUDIO_BASE_URL,
-    DEFAULT_AI_MODEL,
-    FALLBACK_AI_MODEL,
     ANTIGRAVITY_CLI_CMD,
+    CONFIDENCE_THRESHOLD,
+    DEFAULT_LLM_PROVIDER,
+    FALLBACK_AI_MODEL,
+    LM_STUDIO_BASE_URL,
     OPENAI_API_BASE_URL,
     OPENAI_API_KEY,
     OPENAI_API_MODEL,
 )
-from backend.ai.prompts import (
-    EXTRACTION_SYSTEM_PROMPT,
-    build_comparison_prompt,
-    get_structured_response_format,
-)
+from backend.schemas.canonical import PolicyCardSchema
 from backend.security.system_logger import SystemLogger
+
 
 class LmStudioClient:
     """
-    Multi-provider AI analysis client supporting:
-    1. 'local': LM Studio / Ollama (OpenAI-compatible local server, Vision-capable e.g. Gemma 4 <3GB)
-    2. 'antigravity_cli': Antigravity CLI executed via subprocess
-    3. 'openai_api': Standard OpenAI-Compatible / OpenRouter API
-    Enforces Structured JSON output and 10-minute (600s) timeout.
+    Multi-provider AI analysis & Vision client (local / antigravity_cli / openai_api).
+    Strictly enforces real confidence reporting with zero fake regex fallback.
     """
+
     def __init__(
         self,
         base_url: Optional[str] = None,
@@ -50,6 +79,7 @@ class LmStudioClient:
         try:
             from backend.database.db import SessionLocal
             from backend.database.repository import SystemConfigRepo
+
             db = SessionLocal()
             try:
                 db_provider = SystemConfigRepo.get_value(db, "llm_provider", DEFAULT_LLM_PROVIDER)
@@ -61,7 +91,7 @@ class LmStudioClient:
                     model_name = SystemConfigRepo.get_value(db, "ai_model_name", FALLBACK_AI_MODEL)
                 if use_vision is None:
                     vis_val = SystemConfigRepo.get_value(db, "ai_use_vision", "true")
-                    use_vision = (str(vis_val).lower() == "true")
+                    use_vision = str(vis_val).lower() == "true"
             finally:
                 db.close()
         except Exception:
@@ -98,8 +128,13 @@ class LmStudioClient:
 
         self.use_vision = use_vision if use_vision is not None else True
 
+    def _build_headers(self) -> Dict[str, str]:
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        return headers
+
     def _get_agy_model_id(self) -> Optional[str]:
-        """Extracts the raw Antigravity CLI model ID if model_name uses the 'agy:' prefix."""
         if not self.model_name:
             return None
         raw = self.model_name[4:] if self.model_name.startswith("agy:") else self.model_name
@@ -113,7 +148,7 @@ class LmStudioClient:
         if self.provider == "openai_api":
             return bool(self.api_key and self.base_url)
         try:
-            r = requests.get(f"{self.base_url}/models", timeout=3)
+            r = requests.get(f"{self.base_url}/models", headers=self._build_headers(), timeout=3)
             return r.status_code == 200
         except Exception:
             return False
@@ -130,10 +165,6 @@ class LmStudioClient:
         return shutil.which(self.cli_cmd) is not None
 
     def _get_antigravity_cli_models(self) -> List[Dict[str, Any]]:
-        """
-        Detects Antigravity CLI (`agy`) and lists available models via `agy models`.
-        Always returns at least a default CLI entry when `agy` is installed.
-        """
         if not self.is_antigravity_cli_available():
             return []
 
@@ -159,10 +190,13 @@ class LmStudioClient:
                         continue
                     m_lower = m_id.lower()
                     is_fast = any(kw in m_lower for kw in ("low", "medium", "flash", "lite", "mini"))
+                    has_vision = any(kw in m_lower for kw in ("gemini", "claude", "gpt-4", "vision", "pro", "flash"))
                     badges = [
                         {"key": "cli", "label": "Antigravity CLI", "icon": "🤖", "color": "indigo"},
                         {"key": "thinking", "label": "تفکر تحلیلی (Reasoning)", "icon": "🧠", "color": "purple"},
                     ]
+                    if has_vision:
+                        badges.append({"key": "vision", "label": "بینایی ماشین (Vision)", "icon": "👁️", "color": "emerald"})
                     if is_fast:
                         badges.append({"key": "fast", "label": "سرعت بالا", "icon": "⚡", "color": "amber"})
 
@@ -172,7 +206,7 @@ class LmStudioClient:
                         "model_id": m_id,
                         "name": f"Antigravity CLI — {m_label}",
                         "provider": "antigravity_cli",
-                        "has_vision": False,
+                        "has_vision": has_vision,
                         "has_thinking": True,
                         "is_fast": is_fast,
                         "badges": badges,
@@ -181,8 +215,8 @@ class LmStudioClient:
                             and (self.model_name == full_id or current_agy_id == m_id)
                         ),
                     })
-        except Exception as e:
-            SystemLogger.warning(f"خطا در دریافت لیست مدل‌های Antigravity CLI: {e}", module="ANTIGRAVITY_CLI")
+        except Exception as exc:
+            SystemLogger.warning(f"خطا در دریافت لیست مدل‌های Antigravity CLI: {exc}", module="ANTIGRAVITY_CLI")
 
         if not parsed_models:
             parsed_models.append({
@@ -190,12 +224,12 @@ class LmStudioClient:
                 "model_id": "default",
                 "name": "Antigravity CLI (پیش‌فرض سیستم)",
                 "provider": "antigravity_cli",
-                "has_vision": False,
+                "has_vision": True,
                 "has_thinking": True,
                 "is_fast": False,
                 "badges": [
                     {"key": "cli", "label": "Antigravity CLI", "icon": "🤖", "color": "indigo"},
-                    {"key": "thinking", "label": "تفکر تحلیلی (Reasoning)", "icon": "🧠", "color": "purple"},
+                    {"key": "vision", "label": "بینایی ماشین (Vision)", "icon": "👁️", "color": "emerald"},
                 ],
                 "is_current": (self.provider == "antigravity_cli" and current_agy_id is None),
             })
@@ -203,36 +237,26 @@ class LmStudioClient:
         return parsed_models
 
     def get_available_models(self) -> List[Dict[str, Any]]:
-        """
-        Fetches installed models from LM Studio and Antigravity CLI, detecting capabilities.
-        """
         models_list: List[Dict[str, Any]] = []
         lm_url = LM_STUDIO_BASE_URL.rstrip("/") if self.provider != "local" else self.base_url
 
         try:
             r = requests.get(f"{lm_url}/models", timeout=3)
             if r.status_code == 200:
-                data = r.json().get("data", [])
-                for item in data:
+                for item in r.json().get("data", []):
                     m_id = item.get("id", "")
                     m_lower = m_id.lower()
-
-                    # Ignore pure embedding models
                     if "embedding" in m_lower or "embed" in m_lower:
                         continue
-
-                    # Capability detection
-                    has_vision = any(kw in m_lower for kw in [
-                        "vision", "vl", "gemma-4", "gemma-3n", "llama-3.2-11b", "pixtral", "llava", "omni", "multimodal", "image"
-                    ])
-                    has_thinking = any(kw in m_lower for kw in [
-                        "reasoning", "thinking", "r1", "deepseek-r1", "sonnet", "claude", "coder", "gemma-4"
-                    ])
-                    is_fast = any(kw in m_lower for kw in [
-                        "0.6b", "1b", "1.2b", "4b", "8b", "fast", "mini"
-                    ])
-
-                    # Human-friendly badge description
+                    has_vision = any(
+                        kw in m_lower
+                        for kw in ("vision", "vl", "gemma-4", "gemma-3n", "llama-3.2-11b", "pixtral", "llava", "omni", "multimodal", "image")
+                    )
+                    has_thinking = any(
+                        kw in m_lower
+                        for kw in ("reasoning", "thinking", "r1", "deepseek-r1", "sonnet", "claude", "coder", "gemma-4")
+                    )
+                    is_fast = any(kw in m_lower for kw in ("0.6b", "1b", "1.2b", "4b", "8b", "fast", "mini"))
                     badges = []
                     if has_vision:
                         badges.append({"key": "vision", "label": "بینایی ماشین (Vision)", "icon": "👁️", "color": "emerald"})
@@ -250,16 +274,15 @@ class LmStudioClient:
                         "has_thinking": has_thinking,
                         "is_fast": is_fast,
                         "badges": badges,
-                        "is_current": (self.provider == "local" and m_id == self.model_name)
+                        "is_current": (self.provider == "local" and m_id == self.model_name),
                     })
-        except Exception as e:
-            SystemLogger.warning(f"خطا در دریافت لیست مدل‌های LM Studio: {e}", module="LM_STUDIO")
+        except Exception as exc:
+            SystemLogger.warning(f"خطا در دریافت لیست مدل‌های LM Studio: {exc}", module="LM_STUDIO")
 
         models_list.extend(self._get_antigravity_cli_models())
         return models_list
 
     def _test_antigravity_cli_response(self) -> Dict[str, Any]:
-        """Sends a quick benchmark ping to Antigravity CLI."""
         if not self.is_antigravity_cli_available():
             return {"success": False, "error": f"دستور '{self.cli_cmd}' در سیستم یافت نشد."}
 
@@ -295,7 +318,7 @@ class LmStudioClient:
             try:
                 wrapper = json.loads(raw_out)
                 if isinstance(wrapper, dict) and "response" in wrapper:
-                    content = wrapper.get("response") or ""
+                    content = str(wrapper.get("response") or "")
                     if wrapper.get("duration_seconds"):
                         latency_ms = int(float(wrapper["duration_seconds"]) * 1000)
             except Exception:
@@ -308,46 +331,65 @@ class LmStudioClient:
                 "content": content,
                 "reasoning": None,
             }
-        except Exception as e:
-            return {"success": False, "error": str(e)}
+        except Exception as exc:
+            return {"success": False, "error": str(exc)}
 
     def test_model_response(self) -> Dict[str, Any]:
-        """
-        Sends a quick benchmark ping to test the active model's response and latency.
-        """
         if self.provider == "antigravity_cli":
             return self._test_antigravity_cli_response()
 
         start_time = time.time()
-        test_prompt = "Return a JSON object with: {\"status\": \"ok\", \"model\": \"" + self.model_name + "\"}"
+        test_prompt = 'Return a JSON object with: {"status": "ok", "model": "' + self.model_name + '"}'
         payload = {
             "model": self.model_name,
             "messages": [{"role": "user", "content": test_prompt}],
             "temperature": 0.1,
-            "max_tokens": 800
+            "max_tokens": 400,
         }
         try:
-            r = requests.post(f"{self.base_url}/chat/completions", json=payload, timeout=20)
+            r = requests.post(
+                f"{self.base_url}/chat/completions",
+                json=payload,
+                headers=self._build_headers(),
+                timeout=20,
+            )
             latency_ms = int((time.time() - start_time) * 1000)
             if r.status_code == 200:
                 data = r.json()
                 msg = data["choices"][0]["message"]
-                content = msg.get("content") or ""
-                reasoning = msg.get("reasoning_content") or ""
                 return {
                     "success": True,
                     "model": self.model_name,
                     "latency_ms": latency_ms,
-                    "content": content,
-                    "reasoning": reasoning[:250] if reasoning else None
+                    "content": msg.get("content") or "",
+                    "reasoning": (msg.get("reasoning_content") or "")[:250] or None,
                 }
-            else:
-                return {
-                    "success": False,
-                    "error": f"HTTP {r.status_code}: {r.text[:200]}"
-                }
-        except Exception as e:
-            return {"success": False, "error": str(e)}
+            return {"success": False, "error": f"HTTP {r.status_code}: {r.text[:200]}"}
+        except Exception as exc:
+            return {"success": False, "error": str(exc)}
+
+    @staticmethod
+    def _build_failure_result(cv_id: str, error_reason_fa: str, provider: str, model_name: str) -> Dict[str, Any]:
+        """
+        Explicit structured AI failure output — ZERO fake 0.95 confidence, ZERO regex fabrication.
+        Downstream rules_engine routes this safely to `40 / hitl_unreadable_pdf` or `40 / hitl_red_flag`.
+        """
+        return {
+            "cv_id": str(cv_id),
+            "ai_failed": True,
+            "error_reason_fa": error_reason_fa,
+            "document_language": "unknown",
+            "overall_extraction_confidence": 0.0,
+            "confidence_threshold": CONFIDENCE_THRESHOLD,
+            "summary_note_fa": f"خطا در تحلیل هوش مصنوعی: {error_reason_fa}",
+            "generated_biography_html": None,
+            "fields": {},
+            "extracted_experiences": [],
+            "extracted_educations": [],
+            "extracted_skills": [],
+            "provider": provider,
+            "model_name": model_name,
+        }
 
     def analyze_cv(
         self,
@@ -356,71 +398,83 @@ class LmStudioClient:
         current_site_values: Dict[str, Any],
         schema_fields: Dict[str, Any],
         base64_images: Optional[List[str]] = None,
-        timeout: Optional[int] = None
+        policy_cards: Optional[List[PolicyCardSchema]] = None,
+        timeout: Optional[int] = None,
     ) -> Dict[str, Any]:
         """
-        Routes CV extraction and comparison to the configured LLM provider:
-        - 'local': LM Studio / Ollama (supports Vision models e.g. Gemma 4 <3GB)
-        - 'antigravity_cli': Antigravity CLI via subprocess
-        - 'openai_api': Standard OpenAI-Compatible / OpenRouter API
-        Waits up to 10 minutes (600 seconds by default).
-        Falls back to the internal deterministic extractor if provider is offline or fails.
+        Routes CV extraction and comparison to the active LLM provider (`local`, `antigravity_cli`, `openai_api`).
+        Supports multi-page Vision up to `AI_MAX_VISION_PAGES` (default: 6).
+        Never fabricates fallback data on failure.
         """
         req_timeout = timeout or self.default_timeout or AI_TIMEOUT_SECONDS
-        user_prompt_text = build_comparison_prompt(cv_id, pdf_text, current_site_values, schema_fields)
+        system_prompt = build_system_prompt(policy_cards=policy_cards, sample_text=pdf_text or "")
+        user_prompt_text = build_comparison_prompt(
+            cv_id=cv_id,
+            pdf_text=pdf_text,
+            current_site_values=current_site_values,
+            schema_fields=schema_fields,
+            policy_cards=policy_cards,
+        )
+
+        capped_images = (base64_images or [])[: max(1, AI_MAX_VISION_PAGES)]
 
         if self.provider == "antigravity_cli":
             return self._analyze_via_antigravity_cli(
                 cv_id=cv_id,
+                system_prompt=system_prompt,
                 user_prompt_text=user_prompt_text,
-                pdf_text=pdf_text,
-                current_site_values=current_site_values,
-                schema_fields=schema_fields,
+                base64_images=capped_images,
                 timeout=req_timeout,
             )
 
         return self._analyze_via_openai_compatible(
             cv_id=cv_id,
+            system_prompt=system_prompt,
             user_prompt_text=user_prompt_text,
-            pdf_text=pdf_text,
-            current_site_values=current_site_values,
-            schema_fields=schema_fields,
-            base64_images=base64_images,
+            base64_images=capped_images,
             timeout=req_timeout,
         )
 
     def _analyze_via_antigravity_cli(
         self,
         cv_id: str,
+        system_prompt: str,
         user_prompt_text: str,
-        pdf_text: str,
-        current_site_values: Dict[str, Any],
-        schema_fields: Dict[str, Any],
-        timeout: int
+        base64_images: List[str],
+        timeout: int,
     ) -> Dict[str, Any]:
         if not self.is_available():
-            SystemLogger.warning(
-                f"دستور Antigravity CLI ({self.cli_cmd}) یافت نشد؛ فعال‌سازی فوری موتور استخراج داخلی.",
-                module="ANTIGRAVITY_CLI"
-            )
-            return self._fallback_rule_based_extractor(cv_id, pdf_text, current_site_values, schema_fields)
+            msg = f"دستور Antigravity CLI ({self.cli_cmd}) در سیستم یافت نشد."
+            SystemLogger.error(msg, module="ANTIGRAVITY_CLI")
+            return self._build_failure_result(cv_id, msg, self.provider, self.model_name)
 
-        full_prompt = f"{EXTRACTION_SYSTEM_PROMPT}\n\n{user_prompt_text}"
-        agy_model = self._get_agy_model_id()
-        cmd = [
-            self.cli_cmd,
-            "-p", full_prompt,
-            "--output-format", "json",
-            "--disable-slash-commands",
-        ]
-        if agy_model:
-            cmd.extend(["--model", agy_model])
-
-        SystemLogger.info(
-            f"ارسال درخواست تحلیل به Antigravity CLI ({self.cli_cmd}, مدل: {agy_model or 'پیش‌فرض'}) برای رزومه #{cv_id} (مهلت پردازش: {timeout} ثانیه / ۱۰ دقیقه)...",
-            module="ANTIGRAVITY_CLI"
-        )
+        temp_img_paths: List[Path] = []
+        vision_attachment_hint = ""
         try:
+            if self.use_vision and base64_images:
+                temp_img_paths = PdfProcessor.save_base64_pages_to_temp_files(base64_images)
+                paths_listing = "\n".join(f"- {p}" for p in temp_img_paths)
+                vision_attachment_hint = (
+                    f"\n\nتصاویر صفحات PDF رزومه ({len(temp_img_paths)} صفحه) برای بررسی بصری در مسیرهای زیر ذخیره شده‌اند:\n"
+                    f"{paths_listing}\n"
+                )
+
+            full_prompt = f"{system_prompt}\n\n{user_prompt_text}{vision_attachment_hint}"
+            agy_model = self._get_agy_model_id()
+            cmd = [
+                self.cli_cmd,
+                "-p", full_prompt,
+                "--output-format", "json",
+                "--disable-slash-commands",
+            ]
+            if agy_model:
+                cmd.extend(["--model", agy_model])
+
+            SystemLogger.info(
+                f"ارسال درخواست تحلیل به Antigravity CLI ({self.cli_cmd}, مدل: {agy_model or 'پیش‌فرض'}, صفحات Vision: {len(temp_img_paths)}) برای رزومه #{cv_id} (تایم‌اوت: {timeout}s)...",
+                module="ANTIGRAVITY_CLI",
+            )
+
             proc = subprocess.run(
                 cmd,
                 capture_output=True,
@@ -429,328 +483,317 @@ class LmStudioClient:
                 errors="replace",
                 timeout=timeout,
             )
-            if proc.returncode == 0 and proc.stdout.strip():
-                raw_out = proc.stdout.strip()
-                response_text = raw_out
-                try:
-                    wrapper = json.loads(raw_out)
-                    if isinstance(wrapper, dict) and "response" in wrapper:
-                        response_text = str(wrapper.get("response") or "")
-                except Exception:
-                    pass
+            if proc.returncode != 0 or not (proc.stdout or "").strip():
+                err = (proc.stderr or proc.stdout or f"Exit code {proc.returncode}").strip()[:300]
+                SystemLogger.error(f"خطای Antigravity CLI برای #{cv_id}: {err}", module="ANTIGRAVITY_CLI")
+                return self._build_failure_result(cv_id, f"خطا در اجرای Antigravity CLI: {err}", self.provider, self.model_name)
 
-                parsed = self._parse_json_response(response_text, cv_id)
-                validated = self._validate_structured_output(parsed, cv_id)
-                if validated:
-                    SystemLogger.success(
-                        f"پاسخ Structured JSON از Antigravity CLI برای رزومه #{cv_id} دریافت شد.",
-                        module="ANTIGRAVITY_CLI"
-                    )
-                    return validated
-                SystemLogger.warning("خروجی Antigravity CLI مطابق JSON Schema نبود؛ استفاده از موتور داخلی.", module="ANTIGRAVITY_CLI")
-            else:
-                SystemLogger.warning(
-                    f"خطا در اجرای Antigravity CLI (کد {proc.returncode}): {proc.stderr[:200]}",
-                    module="ANTIGRAVITY_CLI"
+            raw_out = proc.stdout.strip()
+            response_text = raw_out
+            try:
+                wrapper = json.loads(raw_out)
+                if isinstance(wrapper, dict) and "response" in wrapper:
+                    response_text = str(wrapper.get("response") or "")
+            except Exception:
+                pass
+
+            parsed = self._parse_json_response(response_text, cv_id)
+            validated = self._validate_structured_output(parsed, cv_id)
+            if validated:
+                validated["provider"] = self.provider
+                validated["model_name"] = self.model_name
+                validated["ai_failed"] = False
+                SystemLogger.success(
+                    f"پاسخ Structured JSON از Antigravity CLI برای رزومه #{cv_id} دریافت شد (اطمینان: {validated['overall_extraction_confidence']:.2f}).",
+                    module="ANTIGRAVITY_CLI",
                 )
-        except Exception as e:
-            SystemLogger.warning(f"خطا یا اتمام مهلت Antigravity CLI ({e})؛ فعال‌سازی موتور داخلی.", module="ANTIGRAVITY_CLI")
+                return validated
 
-        return self._fallback_rule_based_extractor(cv_id, pdf_text, current_site_values, schema_fields)
+            msg = "خروجی Antigravity CLI مطابق JSON Schema نبود (بدون Fallback جعلی؛ ارجاع به اپراتور)."
+            SystemLogger.warning(msg, module="ANTIGRAVITY_CLI")
+            return self._build_failure_result(cv_id, msg, self.provider, self.model_name)
+
+        except subprocess.TimeoutExpired:
+            msg = f"مهلت پردازش Antigravity CLI ({timeout} ثانیه) به پایان رسید."
+            SystemLogger.error(msg, module="ANTIGRAVITY_CLI")
+            return self._build_failure_result(cv_id, msg, self.provider, self.model_name)
+        except Exception as exc:
+            msg = f"خطای غیرمنتظره در Antigravity CLI: {exc}"
+            SystemLogger.error(msg, module="ANTIGRAVITY_CLI")
+            return self._build_failure_result(cv_id, msg, self.provider, self.model_name)
+        finally:
+            if temp_img_paths:
+                parent_dir = temp_img_paths[0].parent
+                shutil.rmtree(parent_dir, ignore_errors=True)
 
     def _analyze_via_openai_compatible(
         self,
         cv_id: str,
+        system_prompt: str,
         user_prompt_text: str,
-        pdf_text: str,
-        current_site_values: Dict[str, Any],
-        schema_fields: Dict[str, Any],
-        base64_images: Optional[List[str]],
-        timeout: int
+        base64_images: List[str],
+        timeout: int,
     ) -> Dict[str, Any]:
         provider_label = "API استاندارد" if self.provider == "openai_api" else "مدل لوکال"
         if not self.is_available():
-            SystemLogger.warning(
-                f"سرویس {provider_label} در {self.base_url} در دسترس نیست؛ فعال‌سازی فوری موتور استخراج داخلی.",
-                module="LM_STUDIO"
-            )
-            return self._fallback_rule_based_extractor(cv_id, pdf_text, current_site_values, schema_fields)
+            msg = f"سرویس {provider_label} در {self.base_url} در دسترس نیست."
+            SystemLogger.error(msg, module="LM_STUDIO")
+            return self._build_failure_result(cv_id, msg, self.provider, self.model_name)
 
-        use_vision_for_request = bool(self.use_vision and base64_images and len(base64_images) > 0)
+        use_vision_for_request = bool(self.use_vision and base64_images)
         timeout_mins = max(1, round(timeout / 60))
 
         if use_vision_for_request:
             SystemLogger.info(
-                f"ارسال درخواست تحلیل چندرسانه‌ای (بینایی ماشین + متن) به {provider_label} ({self.model_name}) برای رزومه #{cv_id} (مهلت پردازش: تا {timeout_mins} دقیقه)...",
-                module="LM_STUDIO"
+                f"ارسال درخواست Vision چندصفحه‌ای ({len(base64_images)} صفحه) به {provider_label} ({self.model_name}) برای رزومه #{cv_id} (مهلت: {timeout_mins} دقیقه)...",
+                module="LM_STUDIO",
             )
-            user_content = [
-                {"type": "text", "text": user_prompt_text},
-                {
-                    "type": "image_url",
-                    "image_url": {
-                        "url": f"data:image/png;base64,{base64_images[0]}"
+            user_content: Any = [{"type": "text", "text": user_prompt_text}]
+            for b64_img in base64_images:
+                user_content.append(
+                    {
+                        "type": "image_url",
+                        "image_url": {"url": f"data:image/png;base64,{b64_img}"},
                     }
-                }
-            ]
+                )
         else:
             SystemLogger.info(
-                f"ارسال درخواست تحلیل متنی به {provider_label} ({self.model_name}) برای رزومه #{cv_id} (مهلت پردازش: تا {timeout_mins} دقیقه)...",
-                module="LM_STUDIO"
+                f"ارسال درخواست تحلیل متنی به {provider_label} ({self.model_name}) برای رزومه #{cv_id} (مهلت: {timeout_mins} دقیقه)...",
+                module="LM_STUDIO",
             )
             user_content = user_prompt_text
 
         messages = [
-            {"role": "system", "content": EXTRACTION_SYSTEM_PROMPT},
-            {"role": "user", "content": user_content}
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_content},
         ]
 
-        headers = {"Content-Type": "application/json"}
-        if self.api_key:
-            headers["Authorization"] = f"Bearer {self.api_key}"
-
-        payload = {
+        headers = self._build_headers()
+        payload: Dict[str, Any] = {
             "model": self.model_name,
             "messages": messages,
             "temperature": 0.1,
-            "max_tokens": 2500,
-            "response_format": get_structured_response_format()
+            "max_tokens": 3000,
+            "response_format": get_structured_response_format(),
         }
 
         try:
-            r = requests.post(f"{self.base_url}/chat/completions", json=payload, headers=headers, timeout=timeout)
-            # Some local servers (e.g. older Ollama/LM Studio builds) reject json_schema; retry with json_object or plain
+            r = requests.post(
+                f"{self.base_url}/chat/completions",
+                json=payload,
+                headers=headers,
+                timeout=timeout,
+            )
             if r.status_code in (400, 422):
                 payload["response_format"] = {"type": "json_object"}
-                r = requests.post(f"{self.base_url}/chat/completions", json=payload, headers=headers, timeout=timeout)
+                r = requests.post(
+                    f"{self.base_url}/chat/completions",
+                    json=payload,
+                    headers=headers,
+                    timeout=timeout,
+                )
                 if r.status_code in (400, 422):
                     payload.pop("response_format", None)
-                    r = requests.post(f"{self.base_url}/chat/completions", json=payload, headers=headers, timeout=timeout)
-
-            if r.status_code == 200:
-                data = r.json()
-                msg = data["choices"][0]["message"]
-                raw_text = msg.get("content") or ""
-                reasoning_text = msg.get("reasoning_content") or ""
-
-                parsed = self._parse_json_response(raw_text, cv_id, reasoning_text)
-                validated = self._validate_structured_output(parsed, cv_id)
-                if validated:
-                    SystemLogger.success(
-                        f"پاسخ Structured JSON مدل {self.model_name} با موفقیت دریافت و نگاشت شد (حالت بینایی: {'فعال' if use_vision_for_request else 'غیرفعال'}).",
-                        module="LM_STUDIO"
+                    r = requests.post(
+                        f"{self.base_url}/chat/completions",
+                        json=payload,
+                        headers=headers,
+                        timeout=timeout,
                     )
-                    return validated
-                else:
-                    SystemLogger.warning("پاسخ مدل ساختار JSON استاندارد نداشت؛ استفاده از موتور استخراج قوانین داخلی.", module="LM_STUDIO")
-                    return self._fallback_rule_based_extractor(cv_id, pdf_text, current_site_values, schema_fields)
-            else:
-                SystemLogger.warning(f"کد خطای HTTP {r.status_code} از {provider_label}؛ استفاده از موتور استخراج داخلی.", module="LM_STUDIO")
-                return self._fallback_rule_based_extractor(cv_id, pdf_text, current_site_values, schema_fields)
-        except Exception as e:
-            SystemLogger.warning(
-                f"مدل {self.model_name} در مهلت زمانی تعیین‌شده ({timeout}s) پاسخ نداد ({e})؛ فعال‌سازی فوری موتور استخراج داخلی جهت جلوگیری از معطلی.",
-                module="LM_STUDIO"
-            )
-            return self._fallback_rule_based_extractor(cv_id, pdf_text, current_site_values, schema_fields)
 
-    def _validate_structured_output(self, parsed: Optional[Dict[str, Any]], cv_id: str) -> Optional[Dict[str, Any]]:
-        """Validates and normalizes parsed JSON against CV_ANALYSIS_JSON_SCHEMA."""
-        if not isinstance(parsed, dict) or not isinstance(parsed.get("fields"), dict):
-            return None
+            if r.status_code != 200:
+                msg = f"کد خطای HTTP {r.status_code} از {provider_label}: {r.text[:200]}"
+                SystemLogger.error(msg, module="LM_STUDIO")
+                return self._build_failure_result(cv_id, msg, self.provider, self.model_name)
 
-        valid_statuses = {"MATCH", "FILL_FROM_PDF", "CONFLICT"}
-        normalized_fields: Dict[str, Any] = {}
-        for k, v in parsed["fields"].items():
-            if not isinstance(v, dict):
-                continue
-            status = str(v.get("status", "MATCH")).upper()
-            if status not in valid_statuses:
-                status = "MATCH"
-            try:
-                conf = float(v.get("confidence", 0.0) or 0.0)
-            except Exception:
-                conf = 0.0
-            try:
-                page_num = int(v.get("page_number", 1) or 1)
-            except Exception:
-                page_num = 1
+            data = r.json()
+            msg_obj = data["choices"][0]["message"]
+            raw_text = msg_obj.get("content") or ""
+            reasoning_text = msg_obj.get("reasoning_content") or ""
 
-            normalized_fields[k] = {
-                "site_value": v.get("site_value"),
-                "pdf_value": v.get("pdf_value"),
-                "status": status,
-                "confidence": max(0.0, min(1.0, conf)),
-                "evidence_quote": str(v.get("evidence_quote") or ""),
-                "page_number": max(1, page_num),
-                "conflict_explanation_fa": v.get("conflict_explanation_fa"),
+            parsed = self._parse_json_response(raw_text, cv_id, reasoning_text)
+            validated = self._validate_structured_output(parsed, cv_id)
+            if validated:
+                validated["provider"] = self.provider
+                validated["model_name"] = self.model_name
+                validated["ai_failed"] = False
+                validated["token_usage"] = data.get("usage") or {}
+                SystemLogger.success(
+                    f"پاسخ Structured JSON مدل {self.model_name} برای #{cv_id} دریافت شد (اطمینان: {validated['overall_extraction_confidence']:.2f}, صفحات Vision: {len(base64_images) if use_vision_for_request else 0}).",
+                    module="LM_STUDIO",
+                )
+                return validated
+
+            msg = "پاسخ مدل ساختار JSON معتبر نداشت (بدون Fallback جعلی؛ ارجاع به اپراتور)."
+            SystemLogger.warning(msg, module="LM_STUDIO")
+            return self._build_failure_result(cv_id, msg, self.provider, self.model_name)
+
+        except Exception as exc:
+            msg = f"خطا یا اتمام مهلت مدل {self.model_name} ({timeout}s): {exc}"
+            SystemLogger.error(msg, module="LM_STUDIO")
+            return self._build_failure_result(cv_id, msg, self.provider, self.model_name)
+
+    def evaluate_profile_photo(self, image_base64: str, prompt_text: str = "") -> Dict[str, Any]:
+        """
+        Vision evaluator callable compatible with `DecoupledPhotoModerator.moderate`.
+        Returns `{"decision": "approve" | "remove", "reason": str, "confidence": float}`.
+        """
+        if not self.use_vision or not self.is_available():
+            return {
+                "decision": "approve",
+                "reason": "سرویس بینایی ماشین در دسترس نبود؛ عکس جهت عدم مسدودسازی موقتاً تایید شد.",
+                "confidence": 0.0,
             }
 
-        return {
-            "cv_id": str(parsed.get("cv_id") or cv_id),
-            "document_language": parsed.get("document_language") or "fa",
-            "overall_extraction_confidence": float(parsed.get("overall_extraction_confidence", 0.9) or 0.9),
-            "summary_note_fa": str(parsed.get("summary_note_fa") or ""),
-            "fields": normalized_fields,
+        user_prompt = prompt_text or "لطفاً این عکس پروفایل را برای پلتفرم استخدامی صنعت نفت بررسی کن و فقط JSON برگردان."
+
+        if self.provider == "antigravity_cli":
+            temp_paths = PdfProcessor.save_base64_pages_to_temp_files([image_base64], prefix="profile_photo_")
+            try:
+                full_prompt = (
+                    f"{PHOTO_MODERATION_SYSTEM_PROMPT}\n\n{user_prompt}\n"
+                    f"مسیر فایل تصویر: {temp_paths[0]}"
+                )
+                cmd = [self.cli_cmd, "-p", full_prompt, "--output-format", "json", "--disable-slash-commands"]
+                agy_model = self._get_agy_model_id()
+                if agy_model:
+                    cmd.extend(["--model", agy_model])
+                proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90)
+                if proc.returncode == 0 and proc.stdout.strip():
+                    raw_out = proc.stdout.strip()
+                    try:
+                        wrapper = json.loads(raw_out)
+                        if isinstance(wrapper, dict) and "response" in wrapper:
+                            raw_out = str(wrapper["response"])
+                    except Exception:
+                        pass
+                    parsed = self._parse_json_response(raw_out, "photo")
+                    if isinstance(parsed, dict) and parsed.get("decision") in ("approve", "remove"):
+                        return parsed
+            except Exception as exc:
+                SystemLogger.warning(f"خطای بررسی عکس با Antigravity CLI: {exc}", module="PHOTO_MOD")
+            finally:
+                if temp_paths:
+                    shutil.rmtree(temp_paths[0].parent, ignore_errors=True)
+            return {"decision": "approve", "reason": "عدم دریافت پاسخ قطعی از بینایی ماشین.", "confidence": 0.0}
+
+        # OpenAI-compatible / local Vision endpoint
+        payload = {
+            "model": self.model_name,
+            "messages": [
+                {"role": "system", "content": PHOTO_MODERATION_SYSTEM_PROMPT},
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": user_prompt},
+                        {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{image_base64}"}},
+                    ],
+                },
+            ],
+            "temperature": 0.0,
+            "max_tokens": 300,
         }
-
-    def _parse_json_response(self, text: str, cv_id: str, reasoning_text: str = "") -> Dict[str, Any]:
-        # 1. Search in text first
-        parsed = self._extract_json_from_str(text)
-        if parsed and "fields" in parsed:
-            return parsed
-
-        # 2. If not found in text, search in reasoning_text
-        if reasoning_text:
-            parsed_reasoning = self._extract_json_from_str(reasoning_text)
-            if parsed_reasoning and "fields" in parsed_reasoning:
-                return parsed_reasoning
-
-        return {"cv_id": cv_id, "error": "JSON parse error", "raw": text}
-
-    def _extract_json_from_str(self, text: str) -> Optional[Dict[str, Any]]:
-        clean = text.strip()
-        if "```json" in clean:
-            clean = clean.split("```json")[-1].split("```")[0].strip()
-        elif "```" in clean:
-            clean = clean.split("```")[-1].split("```")[0].strip()
-
         try:
-            return json.loads(clean)
-        except Exception:
-            match = re.search(r'(\{[\s\S]*\})', clean)
-            if match:
+            r = requests.post(
+                f"{self.base_url}/chat/completions",
+                json=payload,
+                headers=self._build_headers(),
+                timeout=60,
+            )
+            if r.status_code == 200:
+                content = r.json()["choices"][0]["message"].get("content") or ""
+                parsed = self._parse_json_response(content, "photo")
+                if isinstance(parsed, dict) and parsed.get("decision") in ("approve", "remove"):
+                    return parsed
+        except Exception as exc:
+            SystemLogger.warning(f"خطای بررسی عکس با Vision: {exc}", module="PHOTO_MOD")
+
+        return {"decision": "approve", "reason": "عدم دریافت پاسخ قطعی از بینایی ماشین.", "confidence": 0.0}
+
+    @staticmethod
+    def _parse_json_response(
+        raw_text: str,
+        cv_id: str,
+        reasoning_text: str = "",
+    ) -> Optional[Dict[str, Any]]:
+        candidates = [raw_text or ""]
+        if reasoning_text:
+            candidates.append(reasoning_text)
+
+        for text in candidates:
+            cleaned = text.strip()
+            if not cleaned:
+                continue
+            # Remove markdown code fences if present
+            cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.IGNORECASE)
+            cleaned = re.sub(r"\s*```$", "", cleaned)
+            try:
+                obj = json.loads(cleaned)
+                if isinstance(obj, dict):
+                    return obj
+            except Exception:
+                pass
+
+            # Extract outermost JSON object
+            start = cleaned.find("{")
+            end = cleaned.rfind("}")
+            if start != -1 and end > start:
                 try:
-                    return json.loads(match.group(1))
+                    obj = json.loads(cleaned[start : end + 1])
+                    if isinstance(obj, dict):
+                        return obj
                 except Exception:
                     pass
         return None
 
-    def _fallback_rule_based_extractor(
-        self,
+    @staticmethod
+    def _validate_structured_output(
+        parsed: Optional[Dict[str, Any]],
         cv_id: str,
-        pdf_text: str,
-        current_site_values: Dict[str, Any],
-        schema_fields: Dict[str, Any]
-    ) -> Dict[str, Any]:
-        """
-        Deterministic rule-based NLP extractor used as robust fallback when AI server is unreachable.
-        Extracts fullName, mobile, email, degree, experience, skills, location, linkedin.
-        """
-        SystemLogger.info(f"شروع استخراج هوشمند فیلدها از متن رزومه #{cv_id} (موتور تحلیلی داخلی)...", module="AI_ENGINE")
-        
-        fields_result = {}
-        lines = [line.strip() for line in pdf_text.splitlines() if line.strip() and not line.startswith("---")]
+    ) -> Optional[Dict[str, Any]]:
+        if not isinstance(parsed, dict) or not isinstance(parsed.get("fields"), dict):
+            return None
 
-        for key, field_meta in schema_fields.items():
-            label = field_meta.get("label_fa", key)
-            site_val = current_site_values.get(key)
-            extracted_val = None
-            evidence = None
-            status = "MATCH"
+        raw_conf = parsed.get("overall_extraction_confidence")
+        try:
+            overall_conf = max(0.0, min(1.0, float(raw_conf)))
+        except (TypeError, ValueError):
+            overall_conf = 0.0
 
-            # 1. Mobile Phone
-            if "mobile" in key.lower() or "تلفن" in label:
-                m = re.search(r'(09\d{9})', pdf_text)
-                if not m:
-                    m = re.search(r'(\+98\d{10})', pdf_text)
-                if m:
-                    extracted_val = m.group(1)
-                    evidence = f"شماره همراه: {extracted_val}"
+        normalized_fields: Dict[str, Dict[str, Any]] = {}
+        for f_key, f_val in parsed.get("fields", {}).items():
+            if not isinstance(f_val, dict):
+                continue
+            status = str(f_val.get("status") or "MATCH").upper()
+            if status not in ("MATCH", "FILL_FROM_PDF", "CONFLICT"):
+                status = "MATCH"
+            try:
+                conf = max(0.0, min(1.0, float(f_val.get("confidence", 0.0))))
+            except (TypeError, ValueError):
+                conf = 0.0
+            try:
+                page_no = max(1, int(f_val.get("page_number", 1)))
+            except (TypeError, ValueError):
+                page_no = 1
 
-            # 2. Email Address
-            elif "email" in key.lower() or "ایمیل" in label or "پست" in label:
-                m = re.search(r'([a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+)', pdf_text)
-                if m:
-                    extracted_val = m.group(1)
-                    evidence = f"پست الکترونیکی: {extracted_val}"
-
-            # 3. Full Name
-            elif "name" in key.lower() or "نام" in label:
-                if lines:
-                    extracted_val = lines[0]
-                    evidence = f"سربرگ رزومه: {extracted_val}"
-
-            # 4. Degree
-            elif "degree" in key.lower() or "مدرک" in label or "تحصیل" in label:
-                if re.search(r'Ph\.?D|دکتری|دکترا', pdf_text, re.I):
-                    extracted_val = "دکتری (Ph.D.)"
-                    evidence = "Ph.D. Degree detected in Education section"
-                elif re.search(r'M\.?Sc|کارشناسی ارشد|فوق لیسانس', pdf_text, re.I):
-                    extracted_val = "کارشناسی ارشد (M.Sc.)"
-                    evidence = "M.Sc. Degree detected in Education section"
-                elif re.search(r'B\.?Sc|کارشناسی|لیسانس', pdf_text, re.I):
-                    extracted_val = "کارشناسی (B.Sc.)"
-                    evidence = "B.Sc. Degree detected in Education section"
-                elif re.search(r'کاردانی|فوق دیپلم', pdf_text, re.I):
-                    extracted_val = "کاردانی"
-                    evidence = "کاردانی در سوابق تحصیلی"
-
-            # 5. Experience Years
-            elif "experience" in key.lower() or "سابقه" in label:
-                m = re.search(r'(\d+(?:\.\d+)?)\s*(?:Years|سال)', pdf_text, re.I)
-                if m:
-                    extracted_val = m.group(1)
-                    evidence = f"سابقه کار: {extracted_val} سال"
-
-            # 6. Occupation Title
-            elif "occupation" in key.lower() or "عنوان" in label or "شغل" in label:
-                if len(lines) > 1 and len(lines[1]) < 60 and not "@" in lines[1]:
-                    extracted_val = lines[1]
-                    evidence = f"عنوان تخصصی در سربرگ: {extracted_val}"
-
-            # 7. Skills & Software
-            elif "skill" in key.lower() or "مهارت" in label:
-                found_skills = []
-                for s in ["Python", "PROSPER", "PIPESIM", "Eclipse", "Petrel", "AutoCAD", "BOSIET", "IWCF", "HR", "Recruitment", "English", "Office", "Excel"]:
-                    if re.search(rf'\b{s}\b', pdf_text, re.I):
-                        found_skills.append(s)
-                if found_skills:
-                    extracted_val = ", ".join(found_skills)
-                    evidence = f"مهارت‌های شناسایی‌شده: {extracted_val}"
-
-            # 8. Location / City
-            elif "city" in key.lower() or "state" in key.lower() or "سکونت" in label or "موقعیت" in label:
-                m = re.search(r'(اهواز|تهران|شیراز|بوشهر|اصفهان|تبریز|کرمانشاه|مشهد|عسلویه|ماهشهر|Ahvaz|Tehran|Shiraz|Bushehr)', pdf_text, re.I)
-                if m:
-                    extracted_val = m.group(1)
-                    evidence = f"محل سکونت: {extracted_val}"
-
-            # 9. LinkedIn
-            elif "linkedin" in key.lower() or "لینکدین" in label:
-                m = re.search(r'(linkedin\.com/in/[a-zA-Z0-9_-]+)', pdf_text, re.I)
-                if m:
-                    extracted_val = m.group(1)
-                    evidence = f"پروفایل لینکدین: {extracted_val}"
-
-            # Comparison Logic
-            if site_val is None or str(site_val).strip() == "" or str(site_val).strip() == "0" or str(site_val).strip() == "None":
-                if extracted_val:
-                    status = "FILL_FROM_PDF"
-                else:
-                    status = "MATCH"
-            else:
-                if extracted_val and str(site_val).strip().lower() != str(extracted_val).strip().lower():
-                    status = "CONFLICT"
-                else:
-                    status = "MATCH"
-
-            fields_result[key] = {
-                "site_value": site_val,
-                "pdf_value": extracted_val or site_val,
+            normalized_fields[f_key] = {
+                "site_value": f_val.get("site_value"),
+                "pdf_value": f_val.get("pdf_value"),
                 "status": status,
-                "confidence": 0.95 if extracted_val else 0.5,
-                "evidence_quote": evidence or "",
-                "page_number": 1,
-                "conflict_explanation_fa": "مغایرت بین دیتای فرم سایت و فایل رزومه کارجو" if status == "CONFLICT" else None
+                "confidence": conf,
+                "evidence_quote": str(f_val.get("evidence_quote") or ""),
+                "page_number": page_no,
+                "conflict_explanation_fa": f_val.get("conflict_explanation_fa"),
             }
 
-        SystemLogger.success(f"استخراج فیلدهای رزومه #{cv_id} با موفقیت پایان یافت ({len(fields_result)} فیلد نگاشت شد).", module="AI_ENGINE")
-
         return {
-            "cv_id": str(cv_id),
-            "document_language": "fa",
-            "overall_extraction_confidence": 0.95,
-            "summary_note_fa": "استخراج و تحلیل فیلدها با موفقیت انجام شد.",
-            "fields": fields_result
+            "cv_id": str(parsed.get("cv_id") or cv_id),
+            "document_language": str(parsed.get("document_language") or "unknown"),
+            "overall_extraction_confidence": overall_conf,
+            "summary_note_fa": str(parsed.get("summary_note_fa") or ""),
+            "generated_biography_html": parsed.get("generated_biography_html"),
+            "fields": normalized_fields,
+            "extracted_experiences": parsed.get("extracted_experiences") or [],
+            "extracted_educations": parsed.get("extracted_educations") or [],
+            "extracted_skills": parsed.get("extracted_skills") or [],
         }
