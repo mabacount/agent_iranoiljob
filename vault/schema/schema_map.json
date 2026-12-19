@@ -1,67 +1,201 @@
 {
+  "schema_version": "2.1-production1",
+  "source_of_truth": "backend/schemas/canonical.py",
+  "har_contract": "G02_03_API_Data_State_Contract.md",
+  "site_statuses": {
+    "60": { "enum": "NotReviewed", "label_fa": "بررسی نشده" },
+    "30": { "enum": "AwaitingUserAnswer", "label_fa": "در انتظار پاسخ کاربر" },
+    "40": { "enum": "AwaitingConfirmation", "label_fa": "در انتظار تایید" },
+    "50": { "enum": "AwaitingFinalConfirmation", "label_fa": "در انتظار تایید نهایی" },
+    "10": { "enum": "AdminApproved", "label_fa": "تایید شده" },
+    "20": { "enum": "AdminRejected", "label_fa": "رد شده" }
+  },
+  "job_position_types": {
+    "45": "کارشناس",
+    "46": "تکنسین",
+    "47": "رئیس",
+    "48": "سرپرست",
+    "49": "کارآموز",
+    "50": "کارشناس ارشد",
+    "51": "اپراتور",
+    "52": "سوپروایزر",
+    "53": "مدیر",
+    "54": "کارگر",
+    "55": "فارغ التحصیل"
+  },
+  "education_levels": {
+    "0": "عمومی",
+    "40": "دیپلم",
+    "50": "کارشناسی",
+    "60": "کارشناسی ارشد",
+    "70": "دکترا",
+    "80": "کاردانی / فوق دیپلم"
+  },
+  "har_endpoints": {
+    "read": {
+      "current_user": "GET /account/getCurrentUser",
+      "resume_get_by_id": "GET /Resume/GetById?Id={resumeId}",
+      "resume_status_log": "GET /Resume/StatusLog?ResumeId={resumeId}",
+      "educational_record": "GET /EducationalRecord?ResumeId={resumeId}",
+      "course_document": "GET /CourseDocument?JobSeekerId={jobSeekerId}",
+      "job_seeker_skill": "GET /JobSeekerSkill/GetByJobSeekerId?JobSeekerId={jobSeekerId}",
+      "contact_account": "GET /contactAccount/GetByReferenceId?referenceId={jobSeekerId}&referenceType=20"
+    },
+    "lookups": {
+      "states": "GET /state/GetAll",
+      "cities_by_state": "GET /City/getByStateId/{stateId}",
+      "job_position_types": "GET /jobPositionTypeRef",
+      "occupations": "GET /Occupation",
+      "majors": "GET /MajorsRef",
+      "universities_search": "GET /UniversityRef?Title={query}"
+    },
+    "write": {
+      "put_resume": "PUT /Resume",
+      "put_job_seeker": "PUT /JobSeeker",
+      "put_contact_account": "PUT /contactAccount",
+      "change_status": "GET /Resume/ChangeStatus?Id={resumeId}&status={statusCode}",
+      "post_job_experience": "POST /JobExperience",
+      "post_educational_record": "POST /EducationalRecord",
+      "post_course_document": "POST /CourseDocument"
+    },
+    "feature_flagged_dry_run_only": [
+      "profileImageUrl_delete",
+      "isOilTag_toggle"
+    ]
+  },
   "fields": {
     "fullName": {
       "label_fa": "نام و نام خانوادگی",
-      "selector": "input[name='fullName'], input[formcontrolname='fullName']",
+      "canonical_path": "identity.full_name",
       "type": "text",
-      "placeholder": "نام و نام خانوادگی"
+      "required_for_approval": true
+    },
+    "englishName": {
+      "label_fa": "نام انگلیسی",
+      "canonical_path": "identity.english_name",
+      "type": "text",
+      "required_for_approval": false
     },
     "mobile": {
       "label_fa": "شماره همراه (موبایل)",
-      "selector": "input[name='mobile'], input[formcontrolname='mobile']",
+      "canonical_path": "contact.mobile",
+      "har_source_priority": ["root.mobile", "jobSeeker.mobile", "contactAccount[type=80].value"],
       "type": "text",
-      "placeholder": "09..."
+      "required_for_approval": true
     },
     "email": {
       "label_fa": "پست الکترونیکی (ایمیل)",
-      "selector": "input[name='email'], input[formcontrolname='email']",
+      "canonical_path": "contact.email",
+      "har_source_priority": ["root.email", "jobSeeker.email", "contactAccount[type=60].value"],
       "type": "text",
-      "placeholder": "user@example.com"
-    },
-    "degree": {
-      "label_fa": "آخرین مقطع تحصیلی",
-      "selector": "select[name='degree'], select[formcontrolname='grade']",
-      "type": "select",
-      "placeholder": "انتخاب مقطع"
-    },
-    "experience_years": {
-      "label_fa": "سابقه کار (سال)",
-      "selector": "input[name='experience'], input[formcontrolname='jobExperienceYear']",
-      "type": "number",
-      "placeholder": "مثال: 5"
-    },
-    "occupationTitle": {
-      "label_fa": "عنوان شغل تخصصی / درخواستی",
-      "selector": "input[name='occupationTitle'], input[formcontrolname='occupationTitle']",
-      "type": "text",
-      "placeholder": "عنوان شغلی"
-    },
-    "skills": {
-      "label_fa": "مهارت‌های تخصصی و نرم‌افزارها",
-      "selector": "textarea[name='skills'], textarea[formcontrolname='skills']",
-      "type": "textarea",
-      "placeholder": "مهارت‌ها"
+      "required_for_approval": true
     },
     "stateCity": {
       "label_fa": "موقعیت سکونت (استان / شهر)",
-      "selector": "input[name='location'], select[formcontrolname='stateId']",
+      "canonical_path": "identity.state_title / identity.city_title",
+      "har_source_priority": ["root.stateId", "root.cityId"],
+      "type": "location",
+      "required_for_approval": true
+    },
+    "occupationTitle": {
+      "label_fa": "عنوان شغلی اول",
+      "canonical_path": "career.occupation_title",
+      "id_path": "career.occupation_id",
+      "type": "lookup",
+      "required_for_approval": true
+    },
+    "secondOccupationTitle": {
+      "label_fa": "عنوان شغلی دوم (حفظ بدون تخریب)",
+      "canonical_path": "career.second_occupation_title",
+      "id_path": "career.second_occupation_id",
+      "type": "lookup_passthrough",
+      "required_for_approval": false,
+      "preserve_on_write": true
+    },
+    "jobPositionTypeRefId": {
+      "label_fa": "رده / سطح ارشدیت شغلی",
+      "canonical_path": "career.job_position_type_ref_id",
+      "type": "enum",
+      "required_for_approval": false
+    },
+    "secondJobPositionTypeRefId": {
+      "label_fa": "رده شغلی دوم (حفظ بدون تخریب)",
+      "canonical_path": "career.second_job_position_type_ref_id",
+      "type": "enum_passthrough",
+      "required_for_approval": false,
+      "preserve_on_write": true
+    },
+    "domainActivity": {
+      "label_fa": "حوزه فعالیت",
+      "canonical_path": "career.domain_activity",
       "type": "text",
-      "placeholder": "استان / شهر"
+      "required_for_approval": false
+    },
+    "isOilTag": {
+      "label_fa": "تیک نفتی (کلاه مهندسی)",
+      "canonical_path": "career.is_oil_tag",
+      "type": "boolean_feature_flagged",
+      "required_for_approval": false
+    },
+    "requestedWage": {
+      "label_fa": "حقوق درخواستی (خارج از گیت AI)",
+      "canonical_path": "career.requested_wage",
+      "type": "number_untouched",
+      "required_for_approval": false
+    },
+    "experience_years": {
+      "label_fa": "سابقه کار (سال)",
+      "canonical_path": "career.job_experience_year",
+      "type": "number",
+      "required_for_approval": false
+    },
+    "biography": {
+      "label_fa": "درباره من (HTML)",
+      "canonical_path": "descriptions.job_seeker_description_html",
+      "type": "html",
+      "required_for_approval": false
+    },
+    "educationalRecords": {
+      "label_fa": "سوابق تحصیلی (تفکیک تمام مقاطع + تاریخ)",
+      "canonical_path": "educational_records",
+      "type": "array",
+      "required_for_approval": true
+    },
+    "jobExperiences": {
+      "label_fa": "سوابق شغلی (تفکیک شرکت‌ها + تاریخ)",
+      "canonical_path": "job_experiences",
+      "type": "array",
+      "required_for_approval": true
+    },
+    "skills": {
+      "label_fa": "مهارت‌های تخصصی (خالی بودن مانع تایید نیست)",
+      "canonical_path": "skills",
+      "type": "array",
+      "required_for_approval": false
+    },
+    "courseDocuments": {
+      "label_fa": "دوره‌ها و گواهینامه‌ها",
+      "canonical_path": "course_documents",
+      "type": "array",
+      "required_for_approval": false
+    },
+    "profileImageUrl": {
+      "label_fa": "عکس پروفایل (ماژول مستقل Vision)",
+      "canonical_path": "identity.profile_image_url",
+      "type": "image_url",
+      "required_for_approval": false
     },
     "linkedin": {
       "label_fa": "نشانی صفحه لینکدین",
-      "selector": "input[name='linkedin'], input[formcontrolname='linkedinAddress']",
+      "canonical_path": "identity.linkedin_address",
       "type": "text",
-      "placeholder": "linkedin.com/in/..."
+      "required_for_approval": false
+    },
+    "statusLogs": {
+      "label_fa": "تاریخچه وضعیت‌ها (StatusLog)",
+      "canonical_path": "status_logs",
+      "type": "array",
+      "required_for_approval": false
     }
-  },
-  "select_options": {
-    "degree": [
-      {"value": "دیپلم", "text": "دیپلم"},
-      {"value": "کاردانی", "text": "کاردانی"},
-      {"value": "کارشناسی", "text": "کارشناسی (Bachelor)"},
-      {"value": "کارشناسی ارشد", "text": "کارشناسی ارشد (Master)"},
-      {"value": "دکتری", "text": "دکتری (Ph.D.)"}
-    ]
   }
 }

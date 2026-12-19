@@ -1,0 +1,67 @@
+{
+  "fields": {
+    "fullName": {
+      "label_fa": "نام و نام خانوادگی",
+      "selector": "input[name='fullName'], input[formcontrolname='fullName']",
+      "type": "text",
+      "placeholder": "نام و نام خانوادگی"
+    },
+    "mobile": {
+      "label_fa": "شماره همراه (موبایل)",
+      "selector": "input[name='mobile'], input[formcontrolname='mobile']",
+      "type": "text",
+      "placeholder": "09..."
+    },
+    "email": {
+      "label_fa": "پست الکترونیکی (ایمیل)",
+      "selector": "input[name='email'], input[formcontrolname='email']",
+      "type": "text",
+      "placeholder": "user@example.com"
+    },
+    "degree": {
+      "label_fa": "آخرین مقطع تحصیلی",
+      "selector": "select[name='degree'], select[formcontrolname='grade']",
+      "type": "select",
+      "placeholder": "انتخاب مقطع"
+    },
+    "experience_years": {
+      "label_fa": "سابقه کار (سال)",
+      "selector": "input[name='experience'], input[formcontrolname='jobExperienceYear']",
+      "type": "number",
+      "placeholder": "مثال: 5"
+    },
+    "occupationTitle": {
+      "label_fa": "عنوان شغل تخصصی / درخواستی",
+      "selector": "input[name='occupationTitle'], input[formcontrolname='occupationTitle']",
+      "type": "text",
+      "placeholder": "عنوان شغلی"
+    },
+    "skills": {
+      "label_fa": "مهارت‌های تخصصی و نرم‌افزارها",
+      "selector": "textarea[name='skills'], textarea[formcontrolname='skills']",
+      "type": "textarea",
+      "placeholder": "مهارت‌ها"
+    },
+    "stateCity": {
+      "label_fa": "موقعیت سکونت (استان / شهر)",
+      "selector": "input[name='location'], select[formcontrolname='stateId']",
+      "type": "text",
+      "placeholder": "استان / شهر"
+    },
+    "linkedin": {
+      "label_fa": "نشانی صفحه لینکدین",
+      "selector": "input[name='linkedin'], input[formcontrolname='linkedinAddress']",
+      "type": "text",
+      "placeholder": "linkedin.com/in/..."
+    }
+  },
+  "select_options": {
+    "degree": [
+      {"value": "دیپلم", "text": "دیپلم"},
+      {"value": "کاردانی", "text": "کاردانی"},
+      {"value": "کارشناسی", "text": "کارشناسی (Bachelor)"},
+      {"value": "کارشناسی ارشد", "text": "کارشناسی ارشد (Master)"},
+      {"value": "دکتری", "text": "دکتری (Ph.D.)"}
+    ]
+  }
+}

@@ -1,28 +1,34 @@
 # ==============================================================================
-# IranOilJob CV Copilot v2.0 - Python Dependencies
+# IranOilJob CV Copilot v2.1 (Production 1) - Python Dependencies
 # ==============================================================================
 
 # Web & API Framework
 fastapi>=0.115.0
 uvicorn[standard]>=0.30.0
 requests>=2.31.0
+httpx>=0.27.0
 pydantic>=2.7.0
+
+# Configuration & Persian Calendar
+python-dotenv>=1.0.1
+jdatetime>=5.0.0
 
 # Database & ORM
 SQLAlchemy>=2.0.30
 
-# PDF Processing & Synthetic Data
+# PDF & Image Processing (Multi-Page Vision & Attachment Guard)
 PyMuPDF>=1.24.0
+Pillow>=10.3.0
 reportlab>=4.2.0
 
-# Browser Automation & GUI
+# Browser Automation & Desktop GUI
 playwright>=1.44.0
 pywebview>=5.1.0
 
-# Security & Keyring
+# Security, Keyring & Encrypted Secret Fallback
 keyring>=24.3.0
+cryptography>=42.0.0
 
 # Testing & Quality Assurance
 pytest>=8.2.0
 pytest-mock>=3.14.0
-httpx>=0.27.0
