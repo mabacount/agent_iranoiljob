@@ -1,30 +1,101 @@
-import os
+"""
+IranOilJob CV Copilot — FastAPI Backend (Production 1 — v2.1).
+
+Audit Fixes & v2.1 Features:
+- Uses FastAPI `lifespan` context manager (no deprecated `@app.on_event`).
+- Zero `MockTargetPage` or fake toy seeder pollution in production API.
+- Returns explicit HTTP `404` when a CV PDF file is missing.
+- Mandatory HITL Gate: `/api/cvs/{cv_id}/inject` requires explicit prior `/api/cvs/{cv_id}/operator-approve`.
+- Full 6-status / 19-sub-status filtering, Policy RAG CRUD (preview + conflict check + commit + versions),
+  90-day Snapshot retention endpoints, Manual Action Queue endpoints, and Faraz SMS Dry-Run/logs API.
+"""
+
+from __future__ import annotations
+
 import json
+import os
+from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Optional, Dict, Any, List
-from fastapi import FastAPI, Depends, HTTPException, Query
+from typing import Any, Dict, List, Optional
+
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse
-from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from backend.config import ROOT_DIR, VAULT_DIR, PDFS_DIR, SYNTHETIC_DIR
-from backend.database.db import get_db, init_db
-from backend.database.models import CvRecord, CvBackup, CvFieldMapping, AuditLog, SystemConfig
-from backend.database.repository import SystemConfigRepo, CvRecordRepo, CvBackupRepo, CvFieldMappingRepo, AuditLogRepo
-from backend.security.sandbox_guard import SandboxSecurityError, BackupMissingError
-from backend.rpa.toy_seeder import ToySeeder
-from backend.rpa.writer import CvWriter
 from backend.ai.lmstudio_client import LmStudioClient
+from backend.config import (
+    AI_TIMEOUT_SECONDS,
+    CONFIDENCE_THRESHOLD,
+    EMPTY_PROFILE_TTL_DAYS,
+    ENABLE_LIVE_OIL_TAG_WRITE,
+    ENABLE_LIVE_PHOTO_DELETE,
+    PILOT_MODE,
+    ROOT_DIR,
+    SMS_DRY_RUN,
+    SNAPSHOT_RETENTION_DAYS,
+)
+from backend.database.db import SessionLocal, get_db, init_db
+from backend.database.models import AuditLog, CvRecord
+from backend.database.repository import (
+    AuditLogRepo,
+    CvFieldMappingRepo,
+    CvRecordRepo,
+    ManualActionRepo,
+    PolicyCardRepo,
+    SmsLogRepo,
+    SnapshotRepo,
+    SystemConfigRepo,
+)
+from backend.notifications.faraz_sms_client import FarazSmsClient
+from backend.policy.policy_rag import PolicyRagEngine
+from backend.policy.seed_cards import ensure_seed_policies_loaded
+from backend.rpa.crawler import CvCrawler
+from backend.rpa.writer import CvWriter
+from backend.schemas.canonical import (
+    AppSubStatus,
+    SITE_STATUS_LABELS_FA,
+    SiteResumeStatus,
+)
+from backend.security.sandbox_guard import SandboxGuard
 from backend.security.system_logger import SystemLogger
+from backend.worker.ai_queue_worker import AiQueueWorker
+from backend.worker.snapshot_lifecycle_worker import SnapshotLifecycleWorker
 
-init_db()
+
+# ==============================================================================
+# FastAPI Lifespan (Startup & Graceful Shutdown)
+# ==============================================================================
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    init_db()
+    db = SessionLocal()
+    try:
+        seeded = ensure_seed_policies_loaded(db)
+        loaded = PolicyRagEngine.get_instance().initialize(db)
+        SystemLogger.info(
+            f"راه‌اندازی نسخه ۲.۱: {seeded} کارت قانون جدید بارگذاری و {loaded} کارت در موتور Policy RAG نمایه‌سازی شد.",
+            module="SYSTEM",
+        )
+    except Exception as exc:
+        SystemLogger.warning(f"هشدار در مقداردهی اولیه Policy RAG: {exc}", module="SYSTEM")
+    finally:
+        db.close()
+
+    AiQueueWorker.get_instance().start()
+    SnapshotLifecycleWorker.get_instance().start()
+    try:
+        yield
+    finally:
+        AiQueueWorker.get_instance().stop()
+        SnapshotLifecycleWorker.get_instance().stop()
+
 
 app = FastAPI(
-    title="IranOilJob CV Copilot",
-    description="دستیار هوشمند بررسی، پردازش و همگام‌سازی رزومه‌ها با پروتکل ایمنی صفر",
-    version="2.0.0"
+    title="IranOilJob CV Copilot API",
+    version="2.1.0",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -35,608 +106,789 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Pydantic Request Models
+
+# ==============================================================================
+# Request Schemas
+# ==============================================================================
 class ApproveFieldRequest(BaseModel):
     field_key: str
-    approved_value: str
+    approved_value: Optional[str] = None
+
+
+class OperatorApproveRequest(BaseModel):
+    approved_fields: Dict[str, Optional[str]] = Field(default_factory=dict)
+    biography_html: Optional[str] = None
+    target_site_status: Optional[int] = None
+    operator_note: Optional[str] = None
+
 
 class InjectRequest(BaseModel):
     dry_run: Optional[bool] = None
+    change_status_to: Optional[int] = None
+
+
+class ChangeStatusRequest(BaseModel):
+    status_code: int
+    app_sub_status: Optional[str] = None
+    dry_run: Optional[bool] = None
+
+
+class RollbackRequest(BaseModel):
+    snapshot_id: Optional[int] = None
+    reason: str = "درخواست بازگشت اپراتور"
+    dry_run: Optional[bool] = None
+
+
+class SnapshotDecisionRequest(BaseModel):
+    note: str = ""
+
 
 class ConfigUpdateRequest(BaseModel):
     sandbox_mode: Optional[bool] = None
     write_dry_run: Optional[bool] = None
-    llm_provider: Optional[str] = None  # "local" | "antigravity_cli" | "openai_api"
-    ai_model_name: Optional[str] = None
+    pilot_mode: Optional[bool] = None
+    sandbox_allowed_cv_ids: Optional[List[str]] = None
+    llm_provider: Optional[str] = None
     ai_endpoint: Optional[str] = None
+    ai_model_name: Optional[str] = None
     ai_api_key: Optional[str] = None
-    antigravity_cli_cmd: Optional[str] = None
+    ai_use_vision: Optional[bool] = None
     ai_timeout_seconds: Optional[int] = None
-    use_vision: Optional[bool] = None
+    antigravity_cli_cmd: Optional[str] = None
+
 
 class SelectModelRequest(BaseModel):
-    model_name: str
-    use_vision: Optional[bool] = True
+    model_id: str
     provider: Optional[str] = None
+    use_vision: Optional[bool] = None
 
-# --- API Endpoints ---
 
+class PolicyChangeRequest(BaseModel):
+    rule_id: str
+    scope: str = "CONDITIONAL"
+    title: str
+    triggers: List[str] = Field(default_factory=list)
+    rule_text: str
+    examples: List[str] = Field(default_factory=list)
+    status: str = "active"
+    updated_by: str = "operator"
+
+
+class ResolveManualActionRequest(BaseModel):
+    status: str = "COMPLETED"
+    resolved_by: str = "operator"
+
+
+class SmsDryRunTestRequest(BaseModel):
+    mobile: str
+    candidate_name: Optional[str] = "کارجوی آزمایشی"
+    missing_sections: List[str] = Field(default_factory=lambda: ["سوابق شغلی"])
+    nudge_day: int = 0
+
+
+# ==============================================================================
+# Helper Serialization
+# ==============================================================================
+def _safe_json_load(raw: Optional[str], default: Any = None) -> Any:
+    if not raw:
+        return default
+    try:
+        return json.loads(raw)
+    except Exception:
+        return default
+
+
+def _serialize_cv_summary(rec: CvRecord) -> Dict[str, Any]:
+    return {
+        "cv_id": rec.cv_id,
+        "job_seeker_id": rec.job_seeker_id,
+        "applicant_name": rec.applicant_name,
+        "source_url": rec.source_url,
+        "site_status": rec.site_status,
+        "site_status_label_fa": SITE_STATUS_LABELS_FA.get(rec.site_status, str(rec.site_status)),
+        "local_pipeline_status": rec.local_pipeline_status,
+        "pipeline_status": rec.pipeline_status,
+        "app_sub_status": rec.app_sub_status,
+        "occupation_id": rec.occupation_id,
+        "occupation_title": rec.occupation_title,
+        "second_occupation_id": rec.second_occupation_id,
+        "second_occupation_title": rec.second_occupation_title,
+        "is_oil_tag": bool(rec.is_oil_tag),
+        "has_personal_cv": bool(rec.has_personal_cv),
+        "has_conflicts": bool(rec.has_conflicts),
+        "auto_filled_count": rec.auto_filled_count or 0,
+        "conflict_count": rec.conflict_count or 0,
+        "operator_approved": rec.operator_approved_at is not None,
+        "operator_approved_at": rec.operator_approved_at.isoformat() if rec.operator_approved_at else None,
+        "awaiting_user_since": rec.awaiting_user_since.isoformat() if rec.awaiting_user_since else None,
+        "error_message": rec.error_message,
+        "updated_at": rec.updated_at.isoformat() if rec.updated_at else None,
+    }
+
+
+# ==============================================================================
+# System Status, Config, Logs & Audit
+# ==============================================================================
 @app.get("/api/status")
 def get_system_status(db: Session = Depends(get_db)):
-    is_sandbox = SystemConfigRepo.is_sandbox_mode(db)
-    is_dry_run = SystemConfigRepo.is_dry_run(db)
-    allowed_ids = SystemConfigRepo.get_allowed_sandbox_ids(db)
-    ai_model = SystemConfigRepo.get_value(db, "ai_model_name", "gemma-4-e4b-uncensored-hauhaucs-aggressive")
-    use_vision_val = SystemConfigRepo.get_value(db, "ai_use_vision", "true")
-    use_vision = (str(use_vision_val).lower() == "true")
-    
-    ai_client = LmStudioClient(model_name=ai_model, use_vision=use_vision)
-
-    total_cvs = db.query(CvRecord).count()
-    real_cvs = db.query(CvRecord).filter(CvRecord.is_test_sandbox == False).count()
-    toy_cvs = db.query(CvRecord).filter(CvRecord.is_test_sandbox == True).count()
-    waiting_ai = db.query(CvRecord).filter(CvRecord.pipeline_status == "DOWNLOADED_WAITING_AI").count()
-    ready_review = db.query(CvRecord).filter(CvRecord.pipeline_status == "READY_FOR_REVIEW").count()
-    completed = db.query(CvRecord).filter(CvRecord.pipeline_status == "COMPLETED").count()
-
-    return {
-        "sandbox_mode": is_sandbox,
-        "write_dry_run": is_dry_run,
-        "allowed_test_cv_ids": allowed_ids,
-        "ai_model": ai_model,
-        "llm_provider": ai_client.provider,
-        "use_vision": use_vision,
-        "ai_server_online": ai_client.is_available(),
-        "lm_studio_online": ai_client.is_lm_studio_available(),
-        "antigravity_cli_online": ai_client.is_antigravity_cli_available(),
-        "stats": {
-            "total_cvs": total_cvs,
-            "real_cvs": real_cvs,
-            "toy_cvs": toy_cvs,
-            "waiting_ai": waiting_ai,
-            "ready_review": ready_review,
-            "completed": completed
-        }
-    }
-
-@app.get("/api/ai/models")
-def get_ai_models(db: Session = Depends(get_db)):
     ai_client = LmStudioClient()
-    models = ai_client.get_available_models()
-    curr_model = SystemConfigRepo.get_value(db, "ai_model_name", "gemma-4-e4b-uncensored-hauhaucs-aggressive")
-    vis_val = SystemConfigRepo.get_value(db, "ai_use_vision", "true")
-    use_vision = (str(vis_val).lower() == "true")
+    total_cvs = db.query(CvRecord).count()
+    pending_review = (
+        db.query(CvRecord)
+        .filter(CvRecord.local_pipeline_status == "READY_FOR_REVIEW")
+        .count()
+    )
+    approved_hitl = (
+        db.query(CvRecord)
+        .filter(CvRecord.local_pipeline_status == "APPROVED_BY_OPERATOR")
+        .count()
+    )
+    synced_count = (
+        db.query(CvRecord)
+        .filter(CvRecord.local_pipeline_status == "SYNCED_TO_SITE")
+        .count()
+    )
+    pending_manual_actions = len(ManualActionRepo.list_pending(db, limit=500))
+
+    status_counts: Dict[str, int] = {}
+    for st in SiteResumeStatus:
+        status_counts[str(int(st))] = db.query(CvRecord).filter(CvRecord.site_status == int(st)).count()
 
     return {
-        "online": (len(models) > 0 or ai_client.is_available()),
-        "provider": ai_client.provider,
-        "lm_studio_online": ai_client.is_lm_studio_available(),
-        "antigravity_cli_online": ai_client.is_antigravity_cli_available(),
-        "current_model": curr_model,
-        "use_vision": use_vision,
-        "models": models
+        "version": "2.1.0-production1",
+        "sandbox_mode": SystemConfigRepo.is_sandbox_mode(db),
+        "write_dry_run": SystemConfigRepo.is_dry_run(db),
+        "pilot_mode": SystemConfigRepo.is_pilot_mode(db),
+        "sms_dry_run": SMS_DRY_RUN,
+        "confidence_threshold": CONFIDENCE_THRESHOLD,
+        "snapshot_retention_days": SNAPSHOT_RETENTION_DAYS,
+        "empty_profile_ttl_days": EMPTY_PROFILE_TTL_DAYS,
+        "feature_flags": {
+            "enable_live_photo_delete": ENABLE_LIVE_PHOTO_DELETE,
+            "enable_live_oil_tag_write": ENABLE_LIVE_OIL_TAG_WRITE,
+        },
+        "sandbox_allowed_cv_ids": SystemConfigRepo.get_allowed_sandbox_ids(db),
+        "ai": {
+            "provider": ai_client.provider,
+            "model_name": ai_client.model_name,
+            "use_vision": ai_client.use_vision,
+            "available": ai_client.is_available(),
+            "timeout_seconds": ai_client.default_timeout,
+        },
+        "counts": {
+            "total_cvs": total_cvs,
+            "ready_for_review": pending_review,
+            "approved_by_operator": approved_hitl,
+            "synced_to_site": synced_count,
+            "pending_manual_actions": pending_manual_actions,
+            "by_site_status": status_counts,
+        },
+        "site_status_labels": {str(k): v for k, v in SITE_STATUS_LABELS_FA.items()},
+        "sub_statuses": [s.value for s in AppSubStatus],
+        "ai_queue": AiQueueWorker.get_status_info(),
+        "lifecycle": SnapshotLifecycleWorker.get_instance().get_status(),
     }
+
+
+@app.post("/api/config")
+def update_config(req: ConfigUpdateRequest, db: Session = Depends(get_db)):
+    updates: Dict[str, str] = {}
+    if req.sandbox_mode is not None:
+        updates["sandbox_mode"] = "true" if req.sandbox_mode else "false"
+    if req.write_dry_run is not None:
+        updates["write_dry_run"] = "true" if req.write_dry_run else "false"
+    if req.pilot_mode is not None:
+        updates["pilot_mode"] = "true" if req.pilot_mode else "false"
+    if req.sandbox_allowed_cv_ids is not None:
+        updates["sandbox_allowed_cv_ids"] = json.dumps([str(x) for x in req.sandbox_allowed_cv_ids])
+    if req.llm_provider is not None:
+        updates["llm_provider"] = req.llm_provider.strip().lower()
+    if req.ai_endpoint is not None:
+        updates["ai_endpoint"] = req.ai_endpoint.strip()
+    if req.ai_model_name is not None:
+        updates["ai_model_name"] = req.ai_model_name.strip()
+    if req.ai_api_key is not None:
+        updates["ai_api_key"] = req.ai_api_key.strip()
+    if req.ai_use_vision is not None:
+        updates["ai_use_vision"] = "true" if req.ai_use_vision else "false"
+    if req.ai_timeout_seconds is not None:
+        updates["ai_timeout_seconds"] = str(max(30, int(req.ai_timeout_seconds)))
+    if req.antigravity_cli_cmd is not None:
+        updates["antigravity_cli_cmd"] = req.antigravity_cli_cmd.strip()
+
+    for k, v in updates.items():
+        SystemConfigRepo.set_value(db, k, v)
+
+    AuditLogRepo.log(db, action_type="CONFIG_UPDATED", status="SUCCESS", details={"keys": list(updates.keys())})
+    return {"status": "ok", "updated_keys": list(updates.keys())}
+
+
+@app.get("/api/logs")
+def get_system_logs(limit: int = 80, level: Optional[str] = None):
+    return {"logs": SystemLogger.get_recent_logs(limit=limit, level=level)}
+
+
+@app.get("/api/audit")
+def list_audit_logs(limit: int = 50, db: Session = Depends(get_db)):
+    rows = db.query(AuditLog).order_by(AuditLog.created_at.desc()).limit(limit).all()
+    return {
+        "logs": [
+            {
+                "log_id": r.log_id,
+                "cv_id": r.cv_id,
+                "action_type": r.action_type,
+                "status": r.status,
+                "details": _safe_json_load(r.details_json, r.details_json),
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+            }
+            for r in rows
+        ]
+    }
+
+
+# ==============================================================================
+# AI Models & Queue Management
+# ==============================================================================
+@app.get("/api/ai/models")
+def get_ai_models():
+    client = LmStudioClient()
+    return {
+        "current_provider": client.provider,
+        "current_model": client.model_name,
+        "use_vision": client.use_vision,
+        "models": client.get_available_models(),
+    }
+
 
 @app.post("/api/ai/select-model")
 def select_ai_model(req: SelectModelRequest, db: Session = Depends(get_db)):
     provider = req.provider
-    if provider is None:
-        provider = "antigravity_cli" if req.model_name.startswith("agy:") else "local"
-    if provider not in ("local", "antigravity_cli", "openai_api"):
-        raise HTTPException(status_code=400, detail="llm_provider نامعتبر است.")
-
+    if not provider:
+        provider = "antigravity_cli" if req.model_id.startswith("agy:") else "local"
     SystemConfigRepo.set_value(db, "llm_provider", provider)
-    SystemConfigRepo.set_value(db, "ai_model_name", req.model_name)
+    SystemConfigRepo.set_value(db, "ai_model_name", req.model_id)
     if req.use_vision is not None:
         SystemConfigRepo.set_value(db, "ai_use_vision", "true" if req.use_vision else "false")
-    
-    SystemLogger.success(
-        f"مدل فعال هوش مصنوعی به '{req.model_name}' (سرویس‌دهنده: {provider}) تنظیم شد (بینایی ماشین: {'فعال' if req.use_vision else 'غیرفعال'}).",
-        module="AI_CONFIG"
-    )
     AuditLogRepo.log(
-        db=db,
-        action_type="AI_MODEL_CHANGED",
+        db,
+        action_type="AI_MODEL_SELECTED",
         status="SUCCESS",
-        details={"model_name": req.model_name, "provider": provider, "use_vision": req.use_vision}
+        details={"provider": provider, "model_id": req.model_id},
     )
-    return {"success": True, "model_name": req.model_name, "provider": provider, "use_vision": req.use_vision}
+    return {"status": "ok", "provider": provider, "model_id": req.model_id}
+
 
 @app.post("/api/ai/test-model")
-def test_ai_model(db: Session = Depends(get_db)):
-    curr_model = SystemConfigRepo.get_value(db, "ai_model_name", "gemma-4-e4b-uncensored-hauhaucs-aggressive")
-    ai_client = LmStudioClient(model_name=curr_model)
-    return ai_client.test_model_response()
+def test_ai_model():
+    client = LmStudioClient()
+    return client.test_model_response()
 
-@app.post("/api/system/reset-demo")
-def reset_demo_environment(db: Session = Depends(get_db)):
-    """
-    Purges all downloaded/scraped non-sandbox CVs, clears PDF downloads folder,
-    re-seeds the 2 clean toy candidates for presentation to employer.
-    """
-    SystemLogger.info("شروع عملیات پاکسازی و ریست دمو جهت ارائه به کارفرما...", module="RESET")
-    
-    # Identify non-sandbox records
-    non_sandbox_cvs = db.query(CvRecord).filter(CvRecord.is_test_sandbox == False).all()
-    deleted_count = len(non_sandbox_cvs)
 
-    for cv in non_sandbox_cvs:
-        if cv.file_path and os.path.exists(cv.file_path):
-            try:
-                if str(PDFS_DIR) in str(Path(cv.file_path).resolve()):
-                    os.remove(cv.file_path)
-            except Exception:
-                pass
-        
-        db.query(CvFieldMapping).filter(CvFieldMapping.cv_id == cv.cv_id).delete()
-        db.query(CvBackup).filter(CvBackup.cv_id == cv.cv_id).delete()
-        db.delete(cv)
+@app.get("/api/ai/queue/status")
+def get_ai_queue_status():
+    return AiQueueWorker.get_status_info()
 
-    db.commit()
 
-    # Clean orphan pdfs in PDFS_DIR
-    if PDFS_DIR.exists():
-        for p in PDFS_DIR.glob("*.pdf"):
-            try:
-                p.unlink()
-            except Exception:
-                pass
+@app.post("/api/ai/queue/start")
+def start_ai_queue():
+    AiQueueWorker.get_instance().resume()
+    return {"status": "running"}
 
-    # Re-seed toy candidates for seamless sandbox demonstration
-    run_seeder(db)
 
-    AuditLogRepo.log(
-        db=db,
-        action_type="DEMO_ENVIRONMENT_RESET",
-        status="SUCCESS",
-        details={"deleted_non_sandbox_records": deleted_count}
+@app.post("/api/ai/queue/pause")
+def pause_ai_queue():
+    AiQueueWorker.get_instance().pause()
+    return {"status": "paused"}
+
+
+# ==============================================================================
+# Portal Sync
+# ==============================================================================
+@app.get("/api/sync/portal-stats")
+def get_portal_stats():
+    return CvCrawler.get_portal_statistics()
+
+
+@app.post("/api/sync/unreviewed")
+def sync_unreviewed_resumes(limit: int = 25, status: str = "AUTO"):
+    return CvCrawler.sync_unreviewed_resumes(limit=limit, status_filter=status)
+
+
+# ==============================================================================
+# CV List, Detail, PDF (404 on missing), HITL Approval & Write-Back
+# ==============================================================================
+@app.get("/api/cvs")
+def list_cvs(
+    site_status: Optional[int] = Query(default=None),
+    local_pipeline_status: Optional[str] = Query(default=None),
+    app_sub_status: Optional[str] = Query(default=None),
+    limit: int = 100,
+    offset: int = 0,
+    db: Session = Depends(get_db),
+):
+    records = CvRecordRepo.list_all(
+        db,
+        limit=limit,
+        offset=offset,
+        site_status=site_status,
+        local_pipeline_status=local_pipeline_status,
     )
-
-    SystemLogger.success(
-        f"محیط دمو پاکسازی شد ({deleted_count} رزومه پاک شد). سیستم به وضعیت اولیه بازگشت و آماده خزش زنده است.",
-        module="RESET"
-    )
-
+    if app_sub_status:
+        records = [r for r in records if r.app_sub_status == app_sub_status]
     return {
-        "success": True,
-        "deleted_count": deleted_count,
-        "message": f"محیط دمو با موفقیت ریست شد. {deleted_count} رزومه دانلود شده پاک شد و سیستم به حالت اولیه بازگشت."
+        "total": len(records),
+        "items": [_serialize_cv_summary(r) for r in records],
     }
 
-@app.get("/api/cvs")
-def list_cvs(status: Optional[str] = None, limit: int = 100, offset: int = 0, db: Session = Depends(get_db)):
-    query = db.query(CvRecord)
-    if status:
-        query = query.filter(CvRecord.pipeline_status == status)
-    cvs = query.order_by(CvRecord.discovered_at.desc()).offset(offset).limit(limit).all()
-    
-    return [
-        {
-            "cv_id": c.cv_id,
-            "applicant_name": c.applicant_name or f"کارجو #{c.cv_id}",
-            "source_url": c.source_url,
-            "is_test_sandbox": c.is_test_sandbox,
-            "pipeline_status": c.pipeline_status,
-            "has_conflicts": c.has_conflicts,
-            "auto_filled_count": c.auto_filled_count,
-            "conflict_count": c.conflict_count,
-            "has_personal_cv": bool(c.has_personal_cv),
-            "personal_filename": c.personal_filename,
-            "discovered_at": c.discovered_at.isoformat() if c.discovered_at else None,
-            "updated_at": c.updated_at.isoformat() if c.updated_at else None
-        }
-        for c in cvs
-    ]
 
 @app.get("/api/cvs/{cv_id}")
 def get_cv_detail(cv_id: str, db: Session = Depends(get_db)):
-    rec = CvRecordRepo.get(db, cv_id)
+    rec = CvRecordRepo.get(db, str(cv_id))
     if not rec:
-        raise HTTPException(status_code=404, detail="رزومه یافت نشد.")
+        raise HTTPException(status_code=404, detail=f"رزومه #{cv_id} یافت نشد.")
 
-    mappings = CvFieldMappingRepo.get_by_cv_id(db, cv_id)
-    # If mappings not created yet, dynamically auto-populate from backup/site state!
-    if not mappings:
-        backup = CvBackupRepo.get_latest(db, cv_id)
-        if backup and backup.form_state_json:
-            try:
-                raw_data = json.loads(backup.form_state_json)
-                from backend.rpa.cv_parser import parse_candidate_fields
-                parsed = parse_candidate_fields(raw_data)
-                initial_mappings = []
-                for fld in parsed["fields"]:
-                    cmp_state = "WAITING_AI" if rec.has_personal_cv else "KEEP_SITE"
-                    initial_mappings.append({
-                        "field_key": fld["key"],
-                        "field_label_fa": fld["label_fa"],
-                        "category": fld["category"],
-                        "dom_selector": f"input[name='{fld['key']}']",
-                        "field_type": "text",
-                        "site_original_value": fld["value"] or "",
-                        "pdf_extracted_value": None if rec.has_personal_cv else fld["value"],
-                        "pdf_confidence": 1.0 if not rec.has_personal_cv else 0.0,
-                        "pdf_evidence_quote": "ثبت مستقیم در فرم پرتال (فاقد رزومه شخصی)" if not rec.has_personal_cv else "",
-                        "comparison_state": cmp_state,
-                        "final_approved_value": fld["value"] if not rec.has_personal_cv else None
-                    })
-                CvFieldMappingRepo.save_mappings(db, cv_id, initial_mappings)
-                mappings = CvFieldMappingRepo.get_by_cv_id(db, cv_id)
-            except Exception:
-                pass
-
-    backups = db.query(CvBackup).filter(CvBackup.cv_id == str(cv_id)).order_by(CvBackup.backup_id.desc()).all()
-    has_backup = CvBackupRepo.has_verified_backup(db, cv_id)
+    mappings = CvFieldMappingRepo.get_by_cv_id(db, str(cv_id))
+    snapshots = SnapshotRepo.list_by_cv(db, str(cv_id))
+    manual_actions = ManualActionRepo.list_by_cv(db, str(cv_id))
+    sms_logs = SmsLogRepo.list_by_cv(db, str(cv_id))
 
     return {
-        "record": {
-            "cv_id": rec.cv_id,
-            "applicant_name": rec.applicant_name or f"کارجو #{rec.cv_id}",
-            "source_url": rec.source_url,
-            "is_test_sandbox": rec.is_test_sandbox,
-            "pipeline_status": rec.pipeline_status,
-            "has_conflicts": rec.has_conflicts,
-            "auto_filled_count": rec.auto_filled_count,
-            "conflict_count": rec.conflict_count,
-            "has_personal_cv": bool(rec.has_personal_cv),
-            "personal_filename": rec.personal_filename,
-            "personal_pdf_path": rec.personal_pdf_path,
-            "oiljob_pdf_path": rec.oiljob_pdf_path,
-            "file_path": rec.file_path,
-            "is_valid_pdf": rec.is_valid_pdf,
-            "has_verified_backup": has_backup
-        },
-        "mappings": [
+        "summary": _serialize_cv_summary(rec),
+        "canonical": _safe_json_load(rec.canonical_json, {}),
+        "rules_report": _safe_json_load(rec.rules_report_json, {}),
+        "photo_moderation": _safe_json_load(rec.photo_moderation_json, {}),
+        "sanitization_report": _safe_json_load(rec.sanitization_report_json, {}),
+        "ai_extraction": _safe_json_load(rec.ai_extraction_json, {}),
+        "biography_draft_html": rec.biography_draft_html,
+        "missing_sections": _safe_json_load(rec.missing_sections_json, []),
+        "nudge_days_sent": _safe_json_load(rec.nudge_days_sent_json, []),
+        "field_mappings": [
             {
+                "id": m.id,
                 "field_key": m.field_key,
                 "field_label_fa": m.field_label_fa,
-                "category": getattr(m, "category", "عمومی") or "عمومی",
-                "dom_selector": m.dom_selector,
-                "field_type": m.field_type,
+                "category": m.category,
                 "site_original_value": m.site_original_value,
                 "pdf_extracted_value": m.pdf_extracted_value,
                 "pdf_confidence": m.pdf_confidence,
                 "pdf_evidence_quote": m.pdf_evidence_quote,
                 "comparison_state": m.comparison_state,
-                "final_approved_value": m.final_approved_value
+                "final_approved_value": m.final_approved_value,
+                "read_only": m.field_key in ("secondOccupationId", "secondOccupationTitle", "secondJobPositionTypeRefId"),
             }
             for m in mappings
         ],
-        "backups_count": len(backups)
+        "snapshots": [
+            {
+                "id": s.id,
+                "snapshot_type": s.snapshot_type,
+                "lifecycle_status": s.lifecycle_status,
+                "applied_to_site_at": s.applied_to_site_at.isoformat() if s.applied_to_site_at else None,
+                "expires_at": s.expires_at.isoformat() if s.expires_at else None,
+                "user_decision": s.user_decision,
+                "photo_removal_reason": s.photo_removal_reason,
+                "archived_photo_path": s.archived_photo_path,
+                "created_at": s.created_at.isoformat() if s.created_at else None,
+            }
+            for s in snapshots
+        ],
+        "manual_actions": [
+            {
+                "id": a.id,
+                "action_type": a.action_type,
+                "status": a.status,
+                "current_value": a.current_value,
+                "recommended_value": a.recommended_value,
+                "reason_fa": a.reason_fa,
+                "policy_id": a.policy_id,
+                "created_at": a.created_at.isoformat() if a.created_at else None,
+                "resolved_at": a.resolved_at.isoformat() if a.resolved_at else None,
+            }
+            for a in manual_actions
+        ],
+        "sms_logs": [
+            {
+                "id": l.id,
+                "scenario": l.scenario,
+                "nudge_day": l.nudge_day,
+                "mobile": l.mobile,
+                "is_dry_run": bool(l.is_dry_run),
+                "status": l.status,
+                "http_status": l.http_status,
+                "created_at": l.created_at.isoformat() if l.created_at else None,
+            }
+            for l in sms_logs
+        ],
     }
 
+
 @app.get("/api/cvs/{cv_id}/pdf")
-def get_cv_pdf(cv_id: str, view_type: Optional[str] = "auto", db: Session = Depends(get_db)):
-    rec = CvRecordRepo.get(db, cv_id)
+def get_cv_pdf(cv_id: str, view_type: str = "auto", db: Session = Depends(get_db)):
+    rec = CvRecordRepo.get(db, str(cv_id))
     if not rec:
-        raise HTTPException(status_code=404, detail="رزومه یافت نشد.")
+        raise HTTPException(status_code=404, detail=f"رزومه #{cv_id} یافت نشد.")
 
-    target_path = None
-    if view_type == "oiljob" and rec.oiljob_pdf_path and os.path.exists(rec.oiljob_pdf_path):
-        target_path = rec.oiljob_pdf_path
-    elif view_type == "personal" and rec.personal_pdf_path and os.path.exists(rec.personal_pdf_path):
-        target_path = rec.personal_pdf_path
+    candidate_path: Optional[str] = None
+    if view_type == "personal":
+        candidate_path = rec.personal_pdf_path
+    elif view_type == "oiljob":
+        candidate_path = rec.oiljob_pdf_path
     else:
-        # Auto: prefer personal if exists, else oiljob, else file_path
-        if rec.personal_pdf_path and os.path.exists(rec.personal_pdf_path):
-            target_path = rec.personal_pdf_path
-        elif rec.oiljob_pdf_path and os.path.exists(rec.oiljob_pdf_path):
-            target_path = rec.oiljob_pdf_path
-        elif rec.file_path and os.path.exists(rec.file_path):
-            target_path = rec.file_path
+        candidate_path = rec.personal_pdf_path or rec.oiljob_pdf_path or rec.file_path
 
-    if not target_path or not os.path.exists(target_path):
-        pdf1 = SYNTHETIC_DIR / "toy_applicant_1_complete.pdf"
-        if pdf1.exists():
-            return FileResponse(str(pdf1), media_type="application/pdf")
-        raise HTTPException(status_code=404, detail="فایل PDF یافت نشد.")
+    if not candidate_path or not os.path.exists(candidate_path):
+        raise HTTPException(status_code=404, detail=f"فایل PDF برای رزومه #{cv_id} موجود نیست.")
 
-    return FileResponse(target_path, media_type="application/pdf")
+    return FileResponse(candidate_path, media_type="application/pdf", filename=Path(candidate_path).name)
+
+
+@app.post("/api/cvs/{cv_id}/analyze")
+def analyze_single_cv(cv_id: str):
+    try:
+        return AiQueueWorker.process_single_cv(str(cv_id))
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+
 
 @app.post("/api/cvs/{cv_id}/approve")
-def approve_field(cv_id: str, req: ApproveFieldRequest, db: Session = Depends(get_db)):
-    m = db.query(CvFieldMapping).filter(
-        CvFieldMapping.cv_id == str(cv_id),
-        CvFieldMapping.field_key == req.field_key
-    ).first()
-    if not m:
-        raise HTTPException(status_code=404, detail="فیلد یافت نشد.")
-
-    m.final_approved_value = req.approved_value
-    m.comparison_state = "RESOLVED_BY_OPERATOR"
+def approve_single_field(cv_id: str, req: ApproveFieldRequest, db: Session = Depends(get_db)):
+    if req.field_key in ("secondOccupationId", "secondOccupationTitle", "secondJobPositionTypeRefId"):
+        raise HTTPException(
+            status_code=400,
+            detail="فیلد عنوان شغلی دوم در فاز Production 1 فقط خواندنی است و قابل تغییر نیست.",
+        )
+    mappings = CvFieldMappingRepo.get_by_cv_id(db, str(cv_id))
+    updated = False
+    for m in mappings:
+        if m.field_key == req.field_key:
+            m.final_approved_value = req.approved_value
+            m.comparison_state = "OPERATOR_APPROVED"
+            updated = True
+            break
+    if not updated:
+        raise HTTPException(status_code=404, detail=f"فیلد {req.field_key} برای رزومه #{cv_id} یافت نشد.")
     db.commit()
+    return {"status": "ok", "cv_id": str(cv_id), "field_key": req.field_key, "approved_value": req.approved_value}
 
-    AuditLogRepo.log(
-        db=db,
-        action_type="OPERATOR_FIELD_APPROVAL",
-        status="SUCCESS",
-        cv_id=cv_id,
-        details={"field_key": req.field_key, "approved_val": req.approved_value}
+
+@app.post("/api/cvs/{cv_id}/operator-approve")
+def operator_approve_cv(cv_id: str, req: OperatorApproveRequest, db: Session = Depends(get_db)):
+    """Mandatory HITL Gate: explicitly approves Diff + biography before any live site write."""
+    rec = CvRecordRepo.get(db, str(cv_id))
+    if not rec:
+        raise HTTPException(status_code=404, detail=f"رزومه #{cv_id} یافت نشد.")
+
+    # Guard against mutating read-only secondOccupation fields
+    sanitized_fields = {
+        k: v
+        for k, v in (req.approved_fields or {}).items()
+        if k not in ("secondOccupationId", "secondOccupationTitle", "secondJobPositionTypeRefId")
+    }
+
+    approved_payload = {
+        "fields": sanitized_fields,
+        "target_site_status": req.target_site_status,
+        "operator_note": req.operator_note,
+    }
+    CvRecordRepo.mark_operator_approved(
+        db,
+        cv_id=str(cv_id),
+        approved_payload=approved_payload,
+        biography_html=req.biography_html,
     )
-    return {"success": True, "field_key": req.field_key, "final_value": req.approved_value}
+    AuditLogRepo.log(
+        db,
+        action_type="OPERATOR_HITL_APPROVED",
+        status="SUCCESS",
+        cv_id=str(cv_id),
+        details={"approved_field_count": len(sanitized_fields), "target_site_status": req.target_site_status},
+    )
+    return {"status": "ok", "cv_id": str(cv_id), "local_pipeline_status": "APPROVED_BY_OPERATOR"}
+
 
 @app.post("/api/cvs/{cv_id}/inject")
 def inject_to_site(cv_id: str, req: InjectRequest, db: Session = Depends(get_db)):
-    dry_run = req.dry_run if req.dry_run is not None else SystemConfigRepo.is_dry_run(db)
+    """Executes write-back (PUT /Resume, PUT /JobSeeker, PUT /contactAccount, POSTs) behind HITL + SandboxGuard."""
+    rec = CvRecordRepo.get(db, str(cv_id))
+    if not rec:
+        raise HTTPException(status_code=404, detail=f"رزومه #{cv_id} یافت نشد.")
 
-    mappings = CvFieldMappingRepo.get_by_cv_id(db, cv_id)
-    fields_to_inject = {m.field_key: (m.final_approved_value or m.site_original_value) for m in mappings}
+    is_dry = SystemConfigRepo.is_dry_run(db) if req.dry_run is None else bool(req.dry_run)
+    if not is_dry:
+        SandboxGuard.assert_write_allowed(db, str(cv_id))
+        if rec.local_pipeline_status != "APPROVED_BY_OPERATOR" and rec.operator_approved_at is None:
+            raise HTTPException(
+                status_code=403,
+                detail="قفل HITL فعال است: پیش از نوشتن زنده روی سایت، تایید صریح اپراتور روی پیش‌نمایش Diff الزامی است.",
+            )
 
-    class MockTargetPage:
-        def query_selector(self, s):
-            return None
-        def evaluate(self, s, el=None):
-            return True
+    return CvWriter.apply_approved_changes(
+        cv_id=str(cv_id),
+        dry_run=is_dry,
+        change_status_to=req.change_status_to,
+    )
 
-    try:
-        res = CvWriter.write_fields_to_site(
-            page=MockTargetPage(),
-            cv_id=cv_id,
-            fields_to_write=fields_to_inject,
-            dry_run=dry_run
+
+@app.post("/api/cvs/{cv_id}/change-status")
+def change_cv_status(cv_id: str, req: ChangeStatusRequest, db: Session = Depends(get_db)):
+    is_dry = SystemConfigRepo.is_dry_run(db) if req.dry_run is None else bool(req.dry_run)
+    if not is_dry:
+        SandboxGuard.assert_write_allowed(db, str(cv_id))
+    res = CvWriter.change_status_on_site(cv_id=str(cv_id), status_code=req.status_code, dry_run=is_dry)
+    if req.app_sub_status:
+        CvRecordRepo.update_status(
+            db,
+            str(cv_id),
+            status="SYNCED_TO_SITE" if not is_dry else "READY_FOR_REVIEW",
+            app_sub_status=req.app_sub_status,
+            site_status=req.status_code,
         )
-        return res
-    except SandboxSecurityError as e:
-        raise HTTPException(status_code=403, detail=str(e))
-    except BackupMissingError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    return res
+
 
 @app.post("/api/cvs/{cv_id}/rollback")
-def rollback_cv(cv_id: str, db: Session = Depends(get_db)):
-    class MockTargetPage:
-        def evaluate(self, s, state=None):
-            return True
+def rollback_cv(cv_id: str, req: RollbackRequest, db: Session = Depends(get_db)):
+    is_dry = SystemConfigRepo.is_dry_run(db) if req.dry_run is None else bool(req.dry_run)
+    if not is_dry:
+        SandboxGuard.assert_write_allowed(db, str(cv_id))
+    return CvWriter.rollback_to_snapshot(
+        cv_id=str(cv_id),
+        snapshot_id=req.snapshot_id,
+        reason=req.reason,
+        dry_run=is_dry,
+    )
 
-    try:
-        res = CvWriter.rollback(page=MockTargetPage(), cv_id=cv_id)
-        return res
-    except SandboxSecurityError as e:
-        raise HTTPException(status_code=403, detail=str(e))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
 
-@app.post("/api/seeder/run")
-def run_seeder(db: Session = Depends(get_db)):
-    pdf1, pdf2 = ToySeeder.generate_synthetic_pdfs()
-    
-    toy_ids = ["999001", "999002"]
-    for idx, tid in enumerate(toy_ids):
-        SystemConfigRepo.add_allowed_sandbox_id(db, tid)
-        pdf_path = str(pdf1 if idx == 0 else pdf2)
-        
-        has_conflict = (idx == 1)
-        auto_count = 4 if idx == 0 else 2
-        conf_count = 0 if idx == 0 else 2
-
-        rec = CvRecordRepo.upsert(
-            db=db,
-            cv_id=tid,
-            source_url=f"https://iranoiljob.com/admin/job-management/cv/{tid}",
-            applicant_name="علی رضایی (مهندس ارشد حفاری)" if idx == 0 else "رضا مرادی (سرپرست فرآیند پتروشیمی)",
-            is_test_sandbox=True,
-            file_path=pdf_path,
-            personal_pdf_path=pdf_path,
-            oiljob_pdf_path=pdf_path,
-            has_personal_cv=True,
-            personal_filename="toy_resume.pdf",
-            file_extension=".pdf",
-            is_valid_pdf=True,
-            pipeline_status="READY_FOR_REVIEW",
-            has_conflicts=has_conflict,
-            auto_filled_count=auto_count,
-            conflict_count=conf_count
-        )
-        
-        initial_form = {
-            "fullName": "علی رضایی" if idx == 0 else "رضا مرادی",
-            "degree": "کارشناسی ارشد مهندسی نفت" if idx == 0 else "کارشناسی شیمی کاربردی (Bachelor)",
-            "experience": "" if idx == 0 else "2",
-            "email": "",
-            "mobile": "",
-            "skills": ""
-        }
-        CvBackupRepo.create(
-            db=db,
-            cv_id=tid,
-            dom_path=str(pdf_path),
-            screenshot_path=str(pdf_path),
-            form_state=initial_form,
-            state_hash=f"golden_state_hash_{tid}"
-        )
-
-        if idx == 0:
-            mappings_1 = [
-                {
-                    "field_key": "fullName", "field_label_fa": "نام و نام خانوادگی", "category": "اطلاعات فردی",
-                    "dom_selector": "input[name='fullName']", "field_type": "text",
-                    "site_original_value": "علی رضایی", "pdf_extracted_value": "Ali Rezai",
-                    "pdf_confidence": 0.98, "pdf_evidence_quote": "Ali Rezai - Senior Drilling Fluids Specialist",
-                    "comparison_state": "KEEP_SITE", "final_approved_value": "علی رضایی"
-                },
-                {
-                    "field_key": "mobile", "field_label_fa": "شماره موبایل", "category": "اطلاعات تماس",
-                    "dom_selector": "input[name='mobile']", "field_type": "text",
-                    "site_original_value": "", "pdf_extracted_value": "09121112233",
-                    "pdf_confidence": 0.99, "pdf_evidence_quote": "Mobile: 09121112233",
-                    "comparison_state": "AUTO_FILLED_FROM_PDF", "final_approved_value": "09121112233"
-                },
-                {
-                    "field_key": "email", "field_label_fa": "پست الکترونیکی", "category": "اطلاعات تماس",
-                    "dom_selector": "input[name='email']", "field_type": "text",
-                    "site_original_value": "", "pdf_extracted_value": "ali.rezai.test@example.com",
-                    "pdf_confidence": 0.99, "pdf_evidence_quote": "ali.rezai.test@example.com",
-                    "comparison_state": "AUTO_FILLED_FROM_PDF", "final_approved_value": "ali.rezai.test@example.com"
-                },
-                {
-                    "field_key": "degree", "field_label_fa": "مقطع تحصیلی", "category": "تحصیلات",
-                    "dom_selector": "select[name='degree']", "field_type": "select",
-                    "site_original_value": "کارشناسی ارشد مهندسی نفت", "pdf_extracted_value": "کارشناسی ارشد (M.Sc.)",
-                    "pdf_confidence": 0.95, "pdf_evidence_quote": "M.Sc. in Petroleum Drilling Engineering, University of Tehran",
-                    "comparison_state": "KEEP_SITE", "final_approved_value": "کارشناسی ارشد مهندسی نفت"
-                },
-                {
-                    "field_key": "experience", "field_label_fa": "سابقه کار (سال)", "category": "شغل و انتظارات",
-                    "dom_selector": "input[name='experience']", "field_type": "number",
-                    "site_original_value": "", "pdf_extracted_value": "8",
-                    "pdf_confidence": 0.96, "pdf_evidence_quote": "Work Experience (Total: 8 Years)",
-                    "comparison_state": "AUTO_FILLED_FROM_PDF", "final_approved_value": "8"
-                },
-                {
-                    "field_key": "skills", "field_label_fa": "مهارت‌های تخصصی و نرم‌افزارها", "category": "مهارت‌ها",
-                    "dom_selector": "textarea[name='skills']", "field_type": "textarea",
-                    "site_original_value": "", "pdf_extracted_value": "PROSPER, PIPESIM, Eclipse, Petrel, BOSIET, IWCF",
-                    "pdf_confidence": 0.95, "pdf_evidence_quote": "Software: PROSPER, PIPESIM, Eclipse, Petrel - Certifications: BOSIET, IWCF",
-                    "comparison_state": "AUTO_FILLED_FROM_PDF", "final_approved_value": "PROSPER, PIPESIM, Eclipse, Petrel, BOSIET, IWCF"
-                }
-            ]
-            CvFieldMappingRepo.save_mappings(db, tid, mappings_1)
-        else:
-            mappings_2 = [
-                {
-                    "field_key": "fullName", "field_label_fa": "نام و نام خانوادگی", "category": "اطلاعات فردی",
-                    "dom_selector": "input[name='fullName']", "field_type": "text",
-                    "site_original_value": "رضا مرادی", "pdf_extracted_value": "Reza Moradi",
-                    "pdf_confidence": 0.98, "pdf_evidence_quote": "Reza Moradi - Petrochemical Process Supervisor",
-                    "comparison_state": "KEEP_SITE", "final_approved_value": "رضا مرادی"
-                },
-                {
-                    "field_key": "degree", "field_label_fa": "آخرین مقطع تحصیلی", "category": "تحصیلات",
-                    "dom_selector": "select[name='degree']", "field_type": "select",
-                    "site_original_value": "کارشناسی شیمی کاربردی (Bachelor)", "pdf_extracted_value": "دکتری مهندسی شیمی (Ph.D.)",
-                    "pdf_confidence": 0.97, "pdf_evidence_quote": "Ph.D. in Chemical Engineering, Amirkabir University of Technology (2018 - 2022)",
-                    "comparison_state": "CONFLICT_DETECTED", "final_approved_value": None
-                },
-                {
-                    "field_key": "experience", "field_label_fa": "سابقه کار (سال)", "category": "شغل و انتظارات",
-                    "dom_selector": "input[name='experience']", "field_type": "number",
-                    "site_original_value": "2", "pdf_extracted_value": "6",
-                    "pdf_confidence": 0.94, "pdf_evidence_quote": "Work Experience (Total: 6 Years)",
-                    "comparison_state": "CONFLICT_DETECTED", "final_approved_value": None
-                },
-                {
-                    "field_key": "email", "field_label_fa": "پست الکترونیکی", "category": "اطلاعات تماس",
-                    "dom_selector": "input[name='email']", "field_type": "text",
-                    "site_original_value": "", "pdf_extracted_value": "reza.moradi.test@example.com",
-                    "pdf_confidence": 0.99, "pdf_evidence_quote": "Email: reza.moradi.test@example.com",
-                    "comparison_state": "AUTO_FILLED_FROM_PDF", "final_approved_value": "reza.moradi.test@example.com"
-                },
-                {
-                    "field_key": "current_position", "field_label_fa": "عنوان شغلی فعلی", "category": "شغل و انتظارات",
-                    "dom_selector": "input[name='currentJob']", "field_type": "text",
-                    "site_original_value": "کارشناس فرآیند", "pdf_extracted_value": "سرپرست فرآیند مجتمع پتروشیمی",
-                    "pdf_confidence": 0.92, "pdf_evidence_quote": "Process Lead at Asaluyeh Petrochemical Complex (2020 - Present, 4 Years)",
-                    "comparison_state": "AUTO_FILLED_FROM_PDF", "final_approved_value": "سرپرست فرآیند مجتمع پتروشیمی"
-                }
-            ]
-            CvFieldMappingRepo.save_mappings(db, tid, mappings_2)
-
+# ==============================================================================
+# 90-Day Snapshot Retention Endpoints
+# ==============================================================================
+@app.get("/api/cvs/{cv_id}/snapshots")
+def list_cv_snapshots(cv_id: str, db: Session = Depends(get_db)):
+    snaps = SnapshotRepo.list_by_cv(db, str(cv_id))
     return {
-        "success": True,
-        "seeded_toy_ids": toy_ids,
-        "message": "۲ رزومه تستی اسباب‌بازی و مقادیر نگاشت هوشمند با موفقیت تولید و در ساندباکس ثبت شدند."
+        "cv_id": str(cv_id),
+        "snapshots": [
+            {
+                "id": s.id,
+                "snapshot_type": s.snapshot_type,
+                "lifecycle_status": s.lifecycle_status,
+                "applied_to_site_at": s.applied_to_site_at.isoformat() if s.applied_to_site_at else None,
+                "expires_at": s.expires_at.isoformat() if s.expires_at else None,
+                "user_decision": s.user_decision,
+                "user_decision_note": s.user_decision_note,
+                "photo_removal_reason": s.photo_removal_reason,
+                "archived_photo_path": s.archived_photo_path,
+                "created_at": s.created_at.isoformat() if s.created_at else None,
+            }
+            for s in snaps
+        ],
     }
 
-@app.get("/api/sync/portal-stats")
-def get_portal_stats():
-    try:
-        from backend.rpa.crawler import CvCrawler
-        stats = CvCrawler.get_portal_statistics()
-        return {"success": True, "stats": stats}
-    except Exception as e:
-        return {"success": False, "error": str(e), "stats": {}}
 
-@app.post("/api/sync/unreviewed")
-def sync_unreviewed_resumes(limit: int = 25, status: Optional[str] = "AUTO", db: Session = Depends(get_db)):
-    try:
-        SystemLogger.info(f"شروع درخواست همگام‌سازی زنده برای حداکثر {limit} رزومه (فیلتر وضعیت: {status})...", module="API")
-        from backend.rpa.crawler import CvCrawler
-        result = CvCrawler.sync_unreviewed_resumes(limit=limit, status_filter=status)
-        SystemLogger.success(f"همگام‌سازی پایان یافت: {result['message']}", module="API")
-        return result
-    except PermissionError as e:
-        SystemLogger.error(f"خطای دسترسی در ورود به پنل سایت: {e}", module="API", exc=e)
-        raise HTTPException(status_code=401, detail=str(e))
-    except Exception as e:
-        SystemLogger.error(f"خطای سرور در همگام‌سازی زنده: {e}", module="API", exc=e)
-        raise HTTPException(status_code=500, detail=str(e))
+@app.post("/api/snapshots/{snapshot_id}/confirm")
+def confirm_snapshot(snapshot_id: int, req: SnapshotDecisionRequest, db: Session = Depends(get_db)):
+    snap = SnapshotRepo.mark_user_confirmed(db, snapshot_id=snapshot_id, note=req.note)
+    if not snap:
+        raise HTTPException(status_code=404, detail="اسنپ‌شات یافت نشد.")
+    return {"status": "ok", "snapshot_id": snap.id, "lifecycle_status": snap.lifecycle_status}
 
-@app.post("/api/cvs/{cv_id}/analyze")
-def analyze_single_cv(cv_id: str, db: Session = Depends(get_db)):
-    from backend.worker.ai_queue_worker import AiQueueWorker
-    try:
-        SystemLogger.info(f"درخواست پردازش و تحلیل مجدد هوش مصنوعی برای رزومه #{cv_id}", module="API")
-        result = AiQueueWorker.process_single_cv(cv_id)
-        return {"success": True, "data": result}
-    except Exception as e:
-        SystemLogger.error(f"خطا در تحلیل هوش مصنوعی رزومه #{cv_id}: {e}", module="API", exc=e)
-        raise HTTPException(status_code=500, detail=str(e))
 
-@app.get("/api/ai/queue/status")
-def get_ai_queue_status():
-    from backend.worker.ai_queue_worker import AiQueueWorker
-    return AiQueueWorker.get_status_info()
+@app.post("/api/snapshots/{snapshot_id}/reject")
+def reject_snapshot(snapshot_id: int, req: SnapshotDecisionRequest, db: Session = Depends(get_db)):
+    snap = SnapshotRepo.mark_user_rejected(db, snapshot_id=snapshot_id, note=req.note)
+    if not snap:
+        raise HTTPException(status_code=404, detail="اسنپ‌شات یافت نشد.")
+    return {"status": "ok", "snapshot_id": snap.id, "lifecycle_status": snap.lifecycle_status}
 
-@app.post("/api/ai/queue/start")
-def start_ai_queue():
-    from backend.worker.ai_queue_worker import AiQueueWorker
-    AiQueueWorker.get_instance().resume()
-    return {"success": True, "message": "صف پردازش هوش مصنوعی با موفقیت فعال شد."}
 
-@app.post("/api/ai/queue/pause")
-def pause_ai_queue():
-    from backend.worker.ai_queue_worker import AiQueueWorker
-    AiQueueWorker.get_instance().pause()
-    return {"success": True, "message": "صف پردازش هوش مصنوعی موقتاً متوقف شد."}
+# ==============================================================================
+# Policy RAG CRUD API (Preview Conflict + Diff -> Commit + Instant Re-index)
+# ==============================================================================
+@app.get("/api/policies")
+def list_policies(include_deprecated: bool = False, db: Session = Depends(get_db)):
+    cards = PolicyCardRepo.list_all(db, include_deprecated=include_deprecated)
+    return {
+        "total": len(cards),
+        "cards": [
+            {
+                "rule_id": c.rule_id,
+                "scope": c.scope,
+                "title": c.title,
+                "triggers": _safe_json_load(c.triggers_json, []),
+                "rule_text": c.rule_text,
+                "examples": _safe_json_load(c.examples_json, []),
+                "status": c.status,
+                "version": c.version,
+                "updated_by": c.updated_by,
+                "updated_at": c.updated_at.isoformat() if c.updated_at else None,
+            }
+            for c in cards
+        ],
+    }
 
-@app.get("/api/logs")
-def get_system_logs(limit: int = 50, level: Optional[str] = None):
-    return SystemLogger.get_recent_logs(limit=limit, level=level)
 
-@app.post("/api/config")
-def update_config(req: ConfigUpdateRequest, db: Session = Depends(get_db)):
-    if req.sandbox_mode is not None:
-        SystemConfigRepo.set_value(db, "sandbox_mode", "true" if req.sandbox_mode else "false")
-    if req.write_dry_run is not None:
-        SystemConfigRepo.set_value(db, "write_dry_run", "true" if req.write_dry_run else "false")
-    if req.llm_provider:
-        if req.llm_provider not in ("local", "antigravity_cli", "openai_api"):
-            raise HTTPException(status_code=400, detail="llm_provider باید یکی از مقادیر local, antigravity_cli یا openai_api باشد.")
-        SystemConfigRepo.set_value(db, "llm_provider", req.llm_provider)
-    if req.ai_model_name:
-        SystemConfigRepo.set_value(db, "ai_model_name", req.ai_model_name)
-    if req.ai_endpoint is not None:
-        SystemConfigRepo.set_value(db, "ai_endpoint", req.ai_endpoint)
-    if req.ai_api_key is not None:
-        SystemConfigRepo.set_value(db, "ai_api_key", req.ai_api_key)
-    if req.antigravity_cli_cmd:
-        SystemConfigRepo.set_value(db, "antigravity_cli_cmd", req.antigravity_cli_cmd)
-    if req.ai_timeout_seconds is not None:
-        SystemConfigRepo.set_value(db, "ai_timeout_seconds", str(max(30, req.ai_timeout_seconds)))
-    if req.use_vision is not None:
-        SystemConfigRepo.set_value(db, "ai_use_vision", "true" if req.use_vision else "false")
-    return {"success": True, "message": "تنظیمات سامانه با موفقیت به‌روزرسانی شد."}
+@app.post("/api/policies/preview")
+def preview_policy_change(req: PolicyChangeRequest, db: Session = Depends(get_db)):
+    rag = PolicyRagEngine.get_instance()
+    preview = rag.preview_policy_change(
+        db=db,
+        rule_id=req.rule_id,
+        scope=req.scope,
+        title=req.title,
+        triggers=req.triggers,
+        rule_text=req.rule_text,
+        examples=req.examples,
+        status=req.status,
+    )
+    return preview.model_dump()
 
-@app.get("/api/audit")
-def list_audit_logs(limit: int = 50, db: Session = Depends(get_db)):
-    logs = db.query(AuditLog).order_by(AuditLog.log_id.desc()).limit(limit).all()
-    return [
-        {
-            "log_id": l.log_id,
-            "cv_id": l.cv_id,
-            "action_type": l.action_type,
-            "status": l.status,
-            "details": json.loads(l.details_json) if l.details_json else None,
-            "created_at": l.created_at.isoformat() if l.created_at else None
-        }
-        for l in logs
-    ]
 
-# --- Modern Frontend Dashboard ---
+@app.post("/api/policies/commit")
+def commit_policy_change(req: PolicyChangeRequest, db: Session = Depends(get_db)):
+    rag = PolicyRagEngine.get_instance()
+    saved = rag.commit_policy_change(
+        db=db,
+        rule_id=req.rule_id,
+        scope=req.scope,
+        title=req.title,
+        triggers=req.triggers,
+        rule_text=req.rule_text,
+        examples=req.examples,
+        status=req.status,
+        updated_by=req.updated_by,
+    )
+    return {"status": "ok", "card": saved.model_dump()}
+
+
+@app.get("/api/policies/{rule_id}/versions")
+def list_policy_versions(rule_id: str, db: Session = Depends(get_db)):
+    versions = PolicyCardRepo.list_versions(db, rule_id)
+    return {
+        "rule_id": rule_id,
+        "versions": [
+            {
+                "id": v.id,
+                "version": v.version,
+                "operation": v.operation,
+                "updated_by": v.updated_by,
+                "snapshot": _safe_json_load(v.snapshot_json, {}),
+                "created_at": v.created_at.isoformat() if v.created_at else None,
+            }
+            for v in versions
+        ],
+    }
+
+
+# ==============================================================================
+# Manual Action Queue API (isOilTag & Photo Delete Feature-Flag Queue)
+# ==============================================================================
+@app.get("/api/manual-actions")
+def list_manual_actions(limit: int = 100, db: Session = Depends(get_db)):
+    actions = ManualActionRepo.list_pending(db, limit=limit)
+    return {
+        "total": len(actions),
+        "items": [
+            {
+                "id": a.id,
+                "cv_id": a.cv_id,
+                "action_type": a.action_type,
+                "status": a.status,
+                "current_value": a.current_value,
+                "recommended_value": a.recommended_value,
+                "reason_fa": a.reason_fa,
+                "policy_id": a.policy_id,
+                "payload": _safe_json_load(a.payload_json, {}),
+                "created_at": a.created_at.isoformat() if a.created_at else None,
+            }
+            for a in actions
+        ],
+    }
+
+
+@app.post("/api/manual-actions/{action_id}/resolve")
+def resolve_manual_action(action_id: int, req: ResolveManualActionRequest, db: Session = Depends(get_db)):
+    action = ManualActionRepo.resolve_action(db, action_id=action_id, status=req.status, resolved_by=req.resolved_by)
+    if not action:
+        raise HTTPException(status_code=404, detail="اقدام دستی یافت نشد.")
+    return {"status": "ok", "action_id": action.id, "new_status": action.status}
+
+
+# ==============================================================================
+# Faraz SMS & Lifecycle Worker Endpoints
+# ==============================================================================
+@app.get("/api/sms/logs")
+def list_sms_logs(limit: int = 50, db: Session = Depends(get_db)):
+    logs = SmsLogRepo.list_recent(db, limit=limit)
+    return {
+        "sms_dry_run_default": SMS_DRY_RUN,
+        "logs": [
+            {
+                "id": l.id,
+                "cv_id": l.cv_id,
+                "scenario": l.scenario,
+                "nudge_day": l.nudge_day,
+                "mobile": l.mobile,
+                "is_dry_run": bool(l.is_dry_run),
+                "status": l.status,
+                "http_status": l.http_status,
+                "extracted_tracking_id": l.extracted_tracking_id,
+                "error_message": l.error_message,
+                "created_at": l.created_at.isoformat() if l.created_at else None,
+            }
+            for l in logs
+        ],
+    }
+
+
+@app.post("/api/sms/test-dry-run")
+def test_sms_dry_run(req: SmsDryRunTestRequest, db: Session = Depends(get_db)):
+    client = FarazSmsClient(dry_run=True)
+    res = client.send_offshore_defect_nudge(
+        recipient_mobile=req.mobile,
+        candidate_name=req.candidate_name,
+        missing_sections=req.missing_sections,
+        nudge_day=req.nudge_day,
+    )
+    SmsLogRepo.create_log(
+        db,
+        scenario="manual_dry_run_test",
+        mobile=res.recipient or req.mobile,
+        is_dry_run=True,
+        request_payload=res.raw_response_json,
+        status="DRY_RUN",
+        nudge_day=req.nudge_day,
+        http_status=res.http_status,
+        raw_response_json=res.raw_response_json,
+        extracted_tracking_id=res.request_id,
+        error_message=res.error_message,
+    )
+    return {
+        "success": res.success,
+        "dry_run": res.dry_run,
+        "recipient": res.recipient,
+        "raw_response": res.raw_response_json,
+        "error": res.error_message,
+    }
+
+
+@app.get("/api/lifecycle/status")
+def get_lifecycle_status():
+    return SnapshotLifecycleWorker.get_instance().get_status()
+
+
+@app.post("/api/lifecycle/run-once")
+def trigger_lifecycle_once():
+    return SnapshotLifecycleWorker.get_instance().run_once()
+
+
+# ==============================================================================
+# Frontend Dashboard Entrypoint
+# ==============================================================================
 @app.get("/", response_class=HTMLResponse)
 def get_dashboard():
-    dashboard_html_path = ROOT_DIR / "frontend" / "index.html"
-    if dashboard_html_path.exists():
-        with open(dashboard_html_path, "r", encoding="utf-8") as f:
-            return f.read()
-    return "<h1>IranOilJob CV Copilot Server Running</h1>"
+    index_path = ROOT_DIR / "frontend" / "index.html"
+    if not index_path.exists():
+        return HTMLResponse("<h1>IranOilJob CV Copilot v2.1 — frontend/index.html not found</h1>", status_code=200)
+    return HTMLResponse(index_path.read_text(encoding="utf-8"))

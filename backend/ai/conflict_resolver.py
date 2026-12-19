@@ -8,13 +8,14 @@ Critical Audit & PO Guarantees:
   below threshold is routed to `CONFLICT_DETECTED` for operator HITL review.
 - Strict Second Occupation Preservation (Turn-2 Locked Requirement):
   `secondOccupationId`, `secondOccupationTitle`, and `secondJobPositionTypeRefId` are ALWAYS
-  locked as read-only passthrough (`READ_ONLY_PASSTHROUGH`) so editing the first occupation
-  can NEVER clear, null, or mutate the user's second occupation!
+  locked as read-only passthrough (`KEEP_SITE`) so editing the first occupation
+  can NEVER clear, null, or mutate the user's second occupation.
 - Computes `is_major_edit` for QA / `PILOT_MODE` routing.
 """
 
 from __future__ import annotations
 
+import json
 from typing import Any, Dict, List, Optional, Tuple
 
 from backend.config import CONFIDENCE_THRESHOLD
@@ -22,7 +23,6 @@ from backend.database.db import SessionLocal
 from backend.database.repository import AuditLogRepo, CvFieldMappingRepo, CvRecordRepo
 from backend.schemas.canonical import CanonicalResume, MetaSection, SanitizationResult
 
-# Fields strictly protected from AI modification in Production 1 (displayed read-only in Diff)
 READ_ONLY_PASSTHROUGH_FIELDS = {
     "secondOccupationId",
     "secondOccupationTitle",
@@ -32,7 +32,6 @@ READ_ONLY_PASSTHROUGH_FIELDS = {
     "jobSeekerId",
 }
 
-# Fields considered "major edits" when changed by AI
 MAJOR_EDIT_FIELDS = {
     "occupationTitle",
     "occupationId",
@@ -55,7 +54,6 @@ FIELD_ALIAS_MAP = {
 
 
 def _clean_val(val: Any) -> Optional[str]:
-    """Normalizes empty/whitespace/placeholder values to real `None`."""
     if val is None:
         return None
     s = str(val).strip()
@@ -80,10 +78,6 @@ class ConflictResolver:
         existing_mappings: Optional[List[Any]] = None,
         confidence_threshold: Optional[float] = None,
     ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
-        """
-        Pure-Python Diff builder (testable without DB).
-        Returns `(mappings_to_save, summary_stats)`.
-        """
         threshold = CONFIDENCE_THRESHOLD if confidence_threshold is None else float(confidence_threshold)
         ai_fields = (ai_data or {}).get("fields") or {}
         ai_failed = bool((ai_data or {}).get("ai_failed", False))
@@ -94,7 +88,6 @@ class ConflictResolver:
         sanitized_count = 0
         major_edit_fields_changed: List[str] = []
 
-        # Build canonical site lookup for read-only & baseline values
         canonical_values: Dict[str, Optional[str]] = {
             "fullName": _clean_val(canonical.identity.full_name),
             "occupationTitle": _clean_val(canonical.career.occupation_title),
@@ -146,7 +139,6 @@ class ConflictResolver:
                     }
                 )
 
-        # Ensure secondOccupationTitle is ALWAYS present in Diff (read-only) if user has one
         existing_keys = {item["field_key"] for item in source_items}
         if canonical.career.second_occupation_title and "secondOccupationTitle" not in existing_keys:
             source_items.append(
@@ -167,7 +159,6 @@ class ConflictResolver:
             f_key = item["field_key"]
             site_val = item["site_original_value"]
 
-            # Strictly protect read-only passthrough fields (`secondOccupation*`)
             if f_key in READ_ONLY_PASSTHROUGH_FIELDS:
                 mappings_to_save.append(
                     {
@@ -186,7 +177,6 @@ class ConflictResolver:
                 )
                 continue
 
-            # Handle sanitized `aboutMe` / `jobSeekerDescription`
             if f_key in ("aboutMe", "jobSeekerDescription") and sanitized_about is not None and sanitized_about != site_val:
                 sanitized_count += 1
                 mappings_to_save.append(
@@ -225,7 +215,7 @@ class ConflictResolver:
             if not ai_failed and pdf_val is not None:
                 if status == "CONFLICT" or (site_val is not None and site_val != pdf_val and status != "MATCH"):
                     comparison_state = "CONFLICT_DETECTED"
-                    final_approved_value = None  # Requires explicit operator choice
+                    final_approved_value = None
                     conflict_count += 1
                     if f_key in MAJOR_EDIT_FIELDS:
                         major_edit_fields_changed.append(f_key)
@@ -237,7 +227,6 @@ class ConflictResolver:
                         if f_key in MAJOR_EDIT_FIELDS:
                             major_edit_fields_changed.append(f_key)
                     else:
-                        # Below threshold -> NEVER auto-fill blindly; route to operator conflict review
                         comparison_state = "CONFLICT_DETECTED"
                         final_approved_value = None
                         conflict_count += 1
@@ -291,21 +280,24 @@ class ConflictResolver:
         canonical: Optional[CanonicalResume] = None,
         sanitization_result: Optional[SanitizationResult] = None,
     ) -> Dict[str, Any]:
-        """Persists resolved Diff mappings into SQLite and updates audit trail."""
+        """Persists resolved Diff mappings into SQLite using exact Wave 2 repository methods."""
         cv_id_str = str(cv_id)
         db = SessionLocal()
         try:
             existing_mappings = CvFieldMappingRepo.get_by_cv_id(db, cv_id_str)
+            cv_rec = CvRecordRepo.get(db, cv_id_str)
             if canonical is None:
-                # Reconstruct minimal CanonicalResume if caller didn't pass one
-                cv_rec = CvRecordRepo.get_by_cv_id(db, cv_id_str)
-                canonical = CanonicalResume(meta=MetaSection(resume_id=int(cv_id_str) if cv_id_str.isdigit() else 0))
-                if cv_rec:
-                    canonical.meta.resume_id = int(cv_id_str) if cv_id_str.isdigit() else 0
-                    canonical.identity.full_name = cv_rec.candidate_name
-                    canonical.career.occupation_title = cv_rec.occupation_title
-                    canonical.career.second_occupation_id = cv_rec.second_occupation_id
-                    canonical.career.second_occupation_title = cv_rec.second_occupation_title
+                if cv_rec and cv_rec.canonical_json:
+                    canonical = CanonicalResume.model_validate_json(cv_rec.canonical_json)
+                else:
+                    canonical = CanonicalResume(
+                        meta=MetaSection(resume_id=int(cv_id_str) if cv_id_str.isdigit() else 0)
+                    )
+                    if cv_rec:
+                        canonical.identity.full_name = cv_rec.applicant_name
+                        canonical.career.occupation_title = cv_rec.occupation_title
+                        canonical.career.second_occupation_id = cv_rec.second_occupation_id
+                        canonical.career.second_occupation_title = cv_rec.second_occupation_title
 
             mappings_to_save, stats = ConflictResolver.build_diff_mappings(
                 canonical=canonical,
@@ -315,32 +307,35 @@ class ConflictResolver:
                 existing_mappings=existing_mappings,
             )
 
-            CvFieldMappingRepo.bulk_replace_mappings(db, cv_id_str, mappings_to_save)
+            CvFieldMappingRepo.save_mappings(db, cv_id_str, mappings_to_save)
 
-            # Never set APPROVED automatically — always wait for operator HITL gate!
-            next_local_status = "NEEDS_REVIEW"
-            CvRecordRepo.update_status(
-                db,
-                cv_id_str,
-                local_status=next_local_status,
-                ai_summary=(ai_data or {}).get("summary_note_fa") or "",
-                confidence_score=(ai_data or {}).get("overall_extraction_confidence"),
-            )
+            if cv_rec:
+                cv_rec.has_conflicts = stats["conflict_count"] > 0
+                cv_rec.auto_filled_count = stats["auto_filled_count"]
+                cv_rec.conflict_count = stats["conflict_count"]
+                cv_rec.ai_extraction_json = json.dumps(ai_data or {}, ensure_ascii=False)
+                if (ai_data or {}).get("generated_biography_html"):
+                    cv_rec.biography_draft_html = ai_data["generated_biography_html"]
+                db.commit()
 
-            AuditLogRepo.log_event(
+            # Mandatory HITL Gate: NEVER auto-approve for live write without operator confirmation
+            CvRecordRepo.update_status(db, cv_id_str, status="READY_FOR_REVIEW")
+
+            AuditLogRepo.log(
                 db,
-                action="CONFLICT_RESOLUTION_COMPLETED",
+                action_type="CONFLICT_RESOLUTION_COMPLETED",
+                status="SUCCESS",
                 cv_id=cv_id_str,
-                details=(
-                    f"auto_filled={stats['auto_filled_count']}, "
-                    f"conflicts={stats['conflict_count']}, "
-                    f"sanitized={stats['sanitized_count']}, "
-                    f"major_edit={stats['is_major_edit']}"
-                ),
+                details={
+                    "auto_filled_count": stats["auto_filled_count"],
+                    "conflict_count": stats["conflict_count"],
+                    "sanitized_count": stats["sanitized_count"],
+                    "is_major_edit": stats["is_major_edit"],
+                },
             )
             return {
                 "cv_id": cv_id_str,
-                "local_status": next_local_status,
+                "local_status": "READY_FOR_REVIEW",
                 **stats,
             }
         finally:
