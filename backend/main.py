@@ -215,6 +215,15 @@ def _safe_json_load(raw: Optional[str], default: Any = None) -> Any:
 
 
 def _serialize_cv_summary(rec: CvRecord) -> Dict[str, Any]:
+    second_occ_id = rec.second_occupation_id
+    second_occ_title = rec.second_occupation_title
+    if not second_occ_title and rec.canonical_json:
+        c_obj = _safe_json_load(rec.canonical_json, {})
+        c_career = (c_obj or {}).get("career") or {}
+        if c_career.get("second_occupation_title"):
+            second_occ_title = c_career.get("second_occupation_title")
+        if second_occ_id is None and c_career.get("second_occupation_id") is not None:
+            second_occ_id = c_career.get("second_occupation_id")
     return {
         "cv_id": rec.cv_id,
         "job_seeker_id": rec.job_seeker_id,
@@ -227,8 +236,8 @@ def _serialize_cv_summary(rec: CvRecord) -> Dict[str, Any]:
         "app_sub_status": rec.app_sub_status,
         "occupation_id": rec.occupation_id,
         "occupation_title": rec.occupation_title,
-        "second_occupation_id": rec.second_occupation_id,
-        "second_occupation_title": rec.second_occupation_title,
+        "second_occupation_id": second_occ_id,
+        "second_occupation_title": second_occ_title,
         "is_oil_tag": bool(rec.is_oil_tag),
         "has_personal_cv": bool(rec.has_personal_cv),
         "has_conflicts": bool(rec.has_conflicts),
@@ -719,10 +728,14 @@ def sync_unreviewed_resumes(
     res = CvCrawler.sync_unreviewed_resumes(limit=limit, status_filter=status)
     # Reconcile stale local CvRecords so the sidebar mirrors the live portal accurately
     # (cv_snapshots, policy_cards, and audit_logs are NEVER deleted).
-    if mirror_portal and isinstance(res, dict) and res.get("status") != "error":
+    if mirror_portal and isinstance(res, dict) and res.get("success", True) and res.get("status") != "error":
         live_ids = {str(x) for x in (res.get("synced_ids") or res.get("cv_ids") or [])}
+        total_on_site = res.get("total_on_site")
+        indexed_cnt = res.get("indexed_count", res.get("synced_count", 0))
         status_str = str(status).strip().upper()
-        if status_str.isdigit():
+        # Safe mirror pruning: only prune when we have verified live_ids OR site truly reports 0 records
+        can_prune = bool(live_ids) or (total_on_site == 0 and indexed_cnt == 0)
+        if status_str.isdigit() and can_prune:
             st_int = int(status_str)
             stale_q = db.query(CvRecord).filter(CvRecord.site_status == st_int)
             removed = 0

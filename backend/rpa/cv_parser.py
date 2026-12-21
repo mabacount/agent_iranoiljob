@@ -198,8 +198,16 @@ def build_canonical_resume(raw_or_bundle: Dict[str, Any]) -> CanonicalResume:
         title=_clean_str(root.get("title")),
         occupation_id=root.get("occupationId"),
         occupation_title=_clean_str(root.get("occupationTitle")),
-        second_occupation_id=root.get("secondOccupationId"),
-        second_occupation_title=_clean_str(root.get("secondOccupationTitle")),
+        second_occupation_id=(
+            root.get("secondOccupationId")
+            or (root.get("secondOccupation") or {}).get("id")
+            or js.get("secondOccupationId")
+        ),
+        second_occupation_title=(
+            _clean_str(root.get("secondOccupationTitle"))
+            or _clean_str((root.get("secondOccupation") or {}).get("title"))
+            or _clean_str(js.get("secondOccupationTitle"))
+        ),
         job_position_type_ref_id=pos_id,
         job_position_type_ref_title=JOB_POSITION_TYPE_LABELS_FA.get(pos_id) if pos_id is not None else None,
         second_job_position_type_ref_id=second_pos_id,

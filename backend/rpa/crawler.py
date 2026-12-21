@@ -111,24 +111,33 @@ class CvCrawler:
             total_on_site = (data_s.get("data") or {}).get("totalCount", 0)
             actual_status = str(code_int)
 
-        if not items and status_filter == str(int(SiteResumeStatus.NOT_REVIEWED)):
+        if not items:
+            status_label_empty = (
+                SITE_STATUS_LABELS_FA.get(int(actual_status), f"کد {actual_status}")
+                if str(actual_status).isdigit()
+                else str(actual_status)
+            )
             return {
                 "success": True,
                 "indexed_count": 0,
+                "synced_count": 0,
+                "synced_ids": [],
                 "new_count": 0,
-                "total_on_site": 0,
-                "status_used": "60",
-                "message": "در حال حاضر رزومه بررسی‌نشده (کد ۶۰) روی سایت وجود ندارد.",
+                "total_on_site": int(total_on_site or 0),
+                "status_used": str(actual_status),
+                "message": f"در حال حاضر رزومه‌ای در بخش «{status_label_empty}» روی سایت وجود ندارد.",
             }
 
         os.makedirs(PDFS_DIR, exist_ok=True)
         db = SessionLocal()
         indexed_count = 0
         new_count = 0
+        synced_ids: List[str] = []
 
         try:
             for item in items:
                 cv_id = str(item["id"])
+                synced_ids.append(cv_id)
                 existing = CvRecordRepo.get(db, cv_id)
                 if not existing:
                     new_count += 1
@@ -276,6 +285,8 @@ class CvCrawler:
             return {
                 "success": True,
                 "indexed_count": indexed_count,
+                "synced_count": indexed_count,
+                "synced_ids": synced_ids,
                 "new_count": new_count,
                 "total_on_site": total_on_site,
                 "status_used": actual_status,

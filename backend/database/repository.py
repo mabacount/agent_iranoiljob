@@ -15,6 +15,7 @@ import json
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
 
+from sqlalchemy import Integer, cast
 from sqlalchemy.orm import Session
 
 from backend.config import (
@@ -225,9 +226,19 @@ class CvRecordRepo:
                 commit=False,
             )
 
-        # Always refresh live site metadata
+        # Always refresh live site metadata (including primary & secondary job titles)
         existing.site_status = int(site_status)
         existing.job_seeker_id = job_seeker_id or existing.job_seeker_id
+        if career.get("occupation_id") is not None:
+            existing.occupation_id = career.get("occupation_id")
+        if career.get("occupation_title"):
+            existing.occupation_title = career.get("occupation_title")
+        if career.get("second_occupation_id") is not None:
+            existing.second_occupation_id = career.get("second_occupation_id")
+        if career.get("second_occupation_title") is not None:
+            existing.second_occupation_title = career.get("second_occupation_title")
+        if career.get("second_job_position_type_ref_id") is not None:
+            existing.second_job_position_type_ref_id = career.get("second_job_position_type_ref_id")
         existing.last_synced_at = now
         existing.updated_at = now
 
@@ -281,7 +292,8 @@ class CvRecordRepo:
             q = q.filter(CvRecord.site_status == int(site_status))
         if local_pipeline_status:
             q = q.filter(CvRecord.local_pipeline_status == local_pipeline_status)
-        return q.order_by(CvRecord.discovered_at.desc()).offset(offset).limit(limit).all()
+        # Exact site order: SortColumn='Id', SortDirection='desc' (numeric CV ID descending)
+        return q.order_by(cast(CvRecord.cv_id, Integer).desc(), CvRecord.discovered_at.desc()).offset(offset).limit(limit).all()
 
     @staticmethod
     def update_status(

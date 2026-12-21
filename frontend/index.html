@@ -125,25 +125,25 @@
     <div id="portalStatsBar" class="bg-white border-b border-slate-200 px-5 py-2 shrink-0 flex items-center justify-between gap-2 overflow-x-auto">
         <div class="flex items-center gap-2 text-xs shrink-0">
             <span class="font-bold text-slate-600">آمار زنده پرتال:</span>
-            <button onclick="syncPortalWithStatus('ALL')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold flex items-center gap-1.5" title="همگام‌سازی جدیدترین رزومه‌ها">
+            <button data-portal-status="ALL" onclick="syncPortalWithStatus('ALL')" class="portal-stat-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold flex items-center gap-1.5" title="همگام‌سازی جدیدترین رزومه‌ها">
                 <span>همه</span><span id="pStatAll" class="mono text-teal-700">—</span>
             </button>
-            <button onclick="syncPortalWithStatus('60')" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 font-bold flex items-center gap-1.5" title="همگام‌سازی بررسی‌نشده (۶۰)">
+            <button data-portal-status="60" onclick="syncPortalWithStatus('60')" class="portal-stat-btn px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 font-bold flex items-center gap-1.5" title="همگام‌سازی بررسی‌نشده (۶۰)">
                 <span>بررسی نشده</span><span id="pStatNotReviewed" class="mono">—</span>
             </button>
-            <button onclick="syncPortalWithStatus('30')" class="px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-800 font-bold flex items-center gap-1.5" title="همگام‌سازی در انتظار پاسخ کاربر (۳۰)">
+            <button data-portal-status="30" onclick="syncPortalWithStatus('30')" class="portal-stat-btn px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-800 font-bold flex items-center gap-1.5" title="همگام‌سازی در انتظار پاسخ کاربر (۳۰)">
                 <span>در انتظار پاسخ کاربر</span><span id="pStatAwaitingUser" class="mono">—</span>
             </button>
-            <button onclick="syncPortalWithStatus('40')" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold flex items-center gap-1.5" title="همگام‌سازی در انتظار تایید (۴۰)">
+            <button data-portal-status="40" onclick="syncPortalWithStatus('40')" class="portal-stat-btn px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold flex items-center gap-1.5" title="همگام‌سازی در انتظار تایید (۴۰)">
                 <span>در انتظار تایید</span><span id="pStatAwaitingConfirm" class="mono">—</span>
             </button>
-            <button onclick="syncPortalWithStatus('50')" class="px-2.5 py-1 rounded-lg bg-lime-50 hover:bg-lime-100 text-lime-800 font-bold flex items-center gap-1.5" title="همگام‌سازی در انتظار تایید نهایی (۵۰)">
+            <button data-portal-status="50" onclick="syncPortalWithStatus('50')" class="portal-stat-btn px-2.5 py-1 rounded-lg bg-lime-50 hover:bg-lime-100 text-lime-800 font-bold flex items-center gap-1.5" title="همگام‌سازی در انتظار تایید نهایی (۵۰)">
                 <span>در انتظار تایید نهایی</span><span id="pStatAwaitingFinal" class="mono">—</span>
             </button>
-            <button onclick="syncPortalWithStatus('10')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold flex items-center gap-1.5" title="همگام‌سازی تایید شده (۱۰)">
+            <button data-portal-status="10" onclick="syncPortalWithStatus('10')" class="portal-stat-btn px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold flex items-center gap-1.5" title="همگام‌سازی تایید شده (۱۰)">
                 <span>تایید شده</span><span id="pStatApproved" class="mono">—</span>
             </button>
-            <button onclick="syncPortalWithStatus('20')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-800 font-bold flex items-center gap-1.5" title="همگام‌سازی رد شده (۲۰)">
+            <button data-portal-status="20" onclick="syncPortalWithStatus('20')" class="portal-stat-btn px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-800 font-bold flex items-center gap-1.5" title="همگام‌سازی رد شده (۲۰)">
                 <span>رد شده</span><span id="pStatRejected" class="mono">—</span>
             </button>
         </div>
@@ -178,7 +178,7 @@
                            oninput="renderCvList()"
                            class="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500">
                     <div class="grid grid-cols-2 gap-1.5">
-                        <select id="filterSiteStatus" onchange="loadCvList()" class="px-2 py-1.5 text-[11px] bg-white border border-slate-300 rounded-lg">
+                        <select id="filterSiteStatus" onchange="onSiteStatusFilterChange(this.value)" class="px-2 py-1.5 text-[11px] bg-white border border-slate-300 rounded-lg">
                             <option value="">همه ۶ وضعیت سایت</option>
                             <option value="60">۶۰ — بررسی نشده</option>
                             <option value="30">۳۰ — در انتظار پاسخ کاربر</option>
@@ -580,22 +580,73 @@ async function loadPortalStats() {
     }
 }
 
+const STATUS_LABELS_FA = {
+    'AUTO': 'خودکار (بررسی نشده / جدیدترین)',
+    'ALL': 'همه رزومه‌ها',
+    '60': 'بررسی نشده (۶۰)',
+    '30': 'در انتظار پاسخ کاربر (۳۰)',
+    '40': 'در انتظار تایید (۴۰)',
+    '50': 'در انتظار تایید نهایی (۵۰)',
+    '10': 'تایید شده (۱۰)',
+    '20': 'رد شده (۲۰)',
+};
+let gIsSyncingPortal = false;
+
+function _highlightPortalStatBtn(statusCode) {
+    const key = (statusCode === 'AUTO' || statusCode === '' || !statusCode) ? 'ALL' : String(statusCode);
+    document.querySelectorAll('.portal-stat-btn').forEach(btn => {
+        const isActive = btn.dataset.portalStatus === key;
+        btn.classList.toggle('ring-2', isActive);
+        btn.classList.toggle('ring-teal-600', isActive);
+        btn.classList.toggle('shadow-sm', isActive);
+    });
+}
+
+async function onSiteStatusFilterChange(val) {
+    const target = val ? String(val) : 'ALL';
+    await syncPortalWithStatus(target);
+}
+
 async function syncPortalWithStatus(statusCode = 'AUTO') {
-    setActivityState(`🔄 در حال دریافت رزومه‌های زنده از پرتال (وضعیت: ${statusCode})... لطفاً صبر کنید.`, 'در حال همگام‌سازی کارتابل با آمار زنده سایت...', true);
+    if (gIsSyncingPortal) {
+        showToast('همگام‌سازی قبلی هنوز در حال دریافت از پرتال است، لطفاً چند ثانیه صبر کنید...');
+        return;
+    }
+    gIsSyncingPortal = true;
+    const statusLabel = STATUS_LABELS_FA[String(statusCode)] || `وضعیت ${statusCode}`;
+    _highlightPortalStatBtn(statusCode);
+    const listBox = document.getElementById('cvListContainer');
+    if (listBox) {
+        listBox.innerHTML = `
+            <div class="p-6 text-center space-y-2.5">
+                <div class="inline-block w-6 h-6 border-2 border-teal-600 border-t-transparent rounded-full animate-spin"></div>
+                <div class="text-xs font-bold text-slate-700">در حال دریافت رزومه‌های «${escapeHtml(statusLabel)}» از پرتال...</div>
+                <div class="text-[11px] text-slate-500">مرتب‌سازی مطابق ترتیب زنده سایت انجام می‌شود؛ لطفاً منتظر بمانید.</div>
+            </div>
+        `;
+    }
+    setActivityState(`🔄 در حال دریافت رزومه‌های «${statusLabel}» از پرتال ایران‌اویل‌جاب...`, 'لطفاً صبر کنید؛ اطلاعات زنده از سایت در حال دریافت است.', true);
     try {
-        showToast(`در حال همگام‌سازی رزومه‌ها از پرتال (وضعیت: ${statusCode})...`);
+        showToast(`در حال دریافت رزومه‌های «${statusLabel}» از پرتال...`);
         const res = await apiFetch(`/api/sync/unreviewed?limit=25&status=${encodeURIComponent(statusCode)}&mirror_portal=true`, { method: 'POST' });
-        const syncedCount = res.synced_count ?? res.total_fetched ?? res.count ?? 0;
-        document.getElementById('filterSiteStatus').value = (statusCode === 'AUTO' || statusCode === 'ALL') ? '' : statusCode;
+        const syncedCount = res.synced_count ?? res.indexed_count ?? res.total_fetched ?? res.count ?? 0;
+        const usedStatus = String(res.status_used || statusCode);
+        document.getElementById('filterSiteStatus').value = (statusCode === 'AUTO' || statusCode === 'ALL')
+            ? (usedStatus === '60' ? '60' : '')
+            : String(statusCode);
         document.getElementById('filterSubStatus').value = '';
         document.getElementById('cvSearchInput').value = '';
         await loadSystemStatus();
         await loadPortalStats();
         await loadCvList();
-        setActivityState(`✅ همگام‌سازی با پرتال انجام شد (${syncedCount} مورد دریافت شد).`, 'گام بعدی: یک رزومه از ستون راست انتخاب کنید.', false);
-        showToast(`همگام‌سازی انجام شد (${syncedCount} مورد) و کارتابل بروزرسانی شد.`);
+        setActivityState(`✅ دریافت «${statusLabel}» انجام شد (${syncedCount} رزومه به ترتیب سایت).`, 'گام بعدی: یک رزومه از ستون راست انتخاب کنید.', false);
+        showToast(`تعداد ${syncedCount} رزومه از بخش «${statusLabel}» دریافت و به ترتیب سایت نمایش داده شد.`);
     } catch (err) {
+        setActivityState(`❌ خطا در دریافت از پرتال: ${err.message}`, 'اتصال اینترنت یا ورود به پرتال را بررسی کنید.', false);
         showToast(`خطا در همگام‌سازی: ${err.message}`, true);
+        await loadCvList();
+    } finally {
+        gIsSyncingPortal = false;
     }
 }
 
@@ -640,7 +691,8 @@ function renderCvList() {
         return (
             String(cv.cv_id).includes(q) ||
             (cv.applicant_name || '').toLowerCase().includes(q) ||
-            (cv.occupation_title || '').toLowerCase().includes(q)
+            (cv.occupation_title || '').toLowerCase().includes(q) ||
+            (cv.second_occupation_title || '').toLowerCase().includes(q)
         );
     });
     if (!filtered.length) {
@@ -668,6 +720,7 @@ function renderCvList() {
                     <span class="mono text-[10px] text-slate-500">#${escapeHtml(cv.cv_id)}</span>
                 </div>
                 <div class="text-[11px] text-slate-600 truncate mt-0.5">${escapeHtml(cv.occupation_title || '—')}</div>
+                ${cv.second_occupation_title ? `<div class="text-[10px] text-indigo-700 truncate mt-0.5">عنوان دوم: ${escapeHtml(cv.second_occupation_title)}</div>` : ''}
                 <div class="flex items-center flex-wrap gap-1 mt-2">
                     <span class="badge bg-sky-100 text-sky-800">${escapeHtml(cv.site_status_label_fa)}</span>
                     ${cv.app_sub_status ? `<span class="badge bg-purple-100 text-purple-800 mono">${escapeHtml(cv.app_sub_status)}</span>` : ''}
@@ -847,9 +900,10 @@ function renderCvDetail(detail, resetState = true) {
         );
     }
 
-    const secondOccBadge = s.second_occupation_title
-        ? `<span class="badge bg-slate-200 text-slate-800">عنوان دوم: ${escapeHtml(s.second_occupation_title)} (قابل ویرایش دستی)</span>`
-        : '';
+    const resolvedSecondOcc = s.second_occupation_title || career.second_occupation_title || '';
+    const secondOccBadge = resolvedSecondOcc
+        ? `<span class="badge bg-indigo-100 text-indigo-900">عنوان دوم: ${escapeHtml(resolvedSecondOcc)}</span>`
+        : `<span class="badge bg-slate-100 text-slate-500">عنوان دوم: ثبت نشده</span>`;
 
     const photoHtml = photo.decision
         ? `<span class="badge ${photo.decision === 'remove' ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}">گیت عکس: ${escapeHtml(photo.decision)} ${photo.reason_fa ? '— ' + escapeHtml(photo.reason_fa) : ''}</span>`
