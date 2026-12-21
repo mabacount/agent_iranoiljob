@@ -247,6 +247,15 @@ def build_write_payloads_from_state(
     except (TypeError, ValueError):
         sum_exp_int = int(round(float(canonical.career.sum_of_experience_year or 0)))
 
+    def _int_override(key: str, default_val: Optional[int]) -> Optional[int]:
+        raw_v = ov.get(key)
+        if raw_v is None or raw_v == "":
+            return default_val
+        try:
+            return int(raw_v)
+        except (TypeError, ValueError):
+            return default_val
+
     # 2. PUT /JobSeeker
     put_job_seeker = PutJobSeekerPayload(
         id=job_seeker_id_int,
@@ -255,12 +264,12 @@ def build_write_payloads_from_state(
         englishName=ov.get("englishName") or canonical.identity.english_name,
         birthdate=canonical.identity.birthdate,
         nationalCode=ov.get("nationalCode") or canonical.identity.national_code,
-        militaryServiceStatus=canonical.identity.military_service_status,
+        militaryServiceStatus=_int_override("militaryServiceStatus", canonical.identity.military_service_status),
         sumOfExperienceYear=sum_exp_int,
         linkedinAddress=ov.get("linkedin") or canonical.identity.linkedin_address,
         domainActivity=domain_activity,
-        gender=canonical.identity.gender,
-        maritalStatus=canonical.identity.marital_status,
+        gender=_int_override("gender", canonical.identity.gender),
+        maritalStatus=_int_override("maritalStatus", canonical.identity.marital_status),
         email=new_email,
         profileImageUrl=profile_image_url,
         description=bio_html,
@@ -436,6 +445,122 @@ def build_write_payloads_from_state(
             ],
         ).model_dump()
 
+    # 5. Skills (POST /JobSeekerSkill & DELETE /JobSeekerSkill)
+    post_skills: Optional[Dict[str, Any]] = None
+    new_skills = ov.get("new_skills") or []
+    if new_skills and job_seeker_id_int:
+        skill_items = []
+        for sk in new_skills:
+            if not isinstance(sk, dict):
+                continue
+            sk_title = str(sk.get("title") or sk.get("skillRefTitle") or "").strip()
+            sk_ref_id = sk.get("skillRefId")
+            if not sk_title and not sk_ref_id:
+                continue
+            try:
+                mastery = int(sk.get("masteryLevel") or 30)
+            except (TypeError, ValueError):
+                mastery = 30
+            skill_items.append({
+                "id": 0,
+                "title": sk_title,
+                "skillRefId": int(sk_ref_id) if sk_ref_id else None,
+                "skillRefTitle": sk_title,
+                "description": sk.get("description") or None,
+                "isSoftSkill": bool(sk.get("isSoftSkill", False)),
+                "proficiencyLevel": int(sk.get("proficiencyLevel") or 0),
+                "masteryLevel": mastery,
+                "jobSeekerId": job_seeker_id_int,
+            })
+        if skill_items:
+            post_skills = {"skills": skill_items}
+
+    delete_skill_ids = [int(x) for x in (ov.get("delete_skill_ids") or []) if str(x).isdigit()]
+
+    # 6. PUT / DELETE existing subsections (JobExperience, EducationalRecord, CourseDocument)
+    put_experiences: List[Dict[str, Any]] = []
+    for ex in ov.get("update_job_experiences") or []:
+        if not isinstance(ex, dict) or not ex.get("id"):
+            continue
+        sy, sm, sd = _iso_to_shamsi_parts(ex.get("startDate"))
+        ey, em, ed = _iso_to_shamsi_parts(ex.get("endDate"))
+        s_year = ex.get("startYear") or sy
+        e_year = ex.get("endYear") or ey
+        start_iso = ex.get("startDate") or _shamsi_to_iso(s_year, ex.get("startMonth") or sm or 1, ex.get("startDay") or sd or 1)
+        end_iso = ex.get("endDate") or (_shamsi_to_iso(e_year, ex.get("endMonth") or em or 1, ex.get("endDay") or ed or 1) if e_year else None)
+        if not start_iso:
+            start_iso = "2020-03-20T12:00:00"
+        put_experiences.append({
+            "resumeId": resume_id_int,
+            "id": int(ex["id"]),
+            "title": str(ex.get("title") or "").strip(),
+            "jobPositionTypeRefId": int(ex["jobPositionTypeRefId"]) if ex.get("jobPositionTypeRefId") else 45,
+            "startDate": start_iso,
+            "endDate": end_iso,
+            "fieldOfActivity": int(ex.get("fieldOfActivity") or 10),
+            "description": ex.get("description") or "",
+            "location": ex.get("location") or "",
+            "isWorking": bool(ex.get("isWorking", False)),
+        })
+    delete_exp_ids = [int(x) for x in (ov.get("delete_job_experience_ids") or []) if str(x).isdigit()]
+
+    put_educations: List[Dict[str, Any]] = []
+    for ed in ov.get("update_educational_records") or []:
+        if not isinstance(ed, dict) or not ed.get("id"):
+            continue
+        sy, sm, sd = _iso_to_shamsi_parts(ed.get("startDate"))
+        ey, em, ed_day = _iso_to_shamsi_parts(ed.get("endDate"))
+        s_year_ed = ed.get("startYear") or sy
+        e_year_ed = ed.get("endYear") or ey
+        start_iso_ed = ed.get("startDate") or _shamsi_to_iso(s_year_ed, ed.get("startMonth") or sm or 1, ed.get("startDay") or sd or 1) or "2016-09-22T12:00:00"
+        end_iso_ed = ed.get("endDate") or _shamsi_to_iso(e_year_ed, ed.get("endMonth") or em or 6, ed.get("endDay") or ed_day or 31) or "2020-09-21T12:00:00"
+        uni_id = ed.get("universityRefId")
+        uni_title = ed.get("universityRefTitle") or ed.get("university_title")
+        if not uni_id and uni_title:
+            uni_matches = lookups.search_universities(str(uni_title))
+            if uni_matches:
+                uni_id = uni_matches[0].get("id")
+                uni_title = uni_matches[0].get("title") or uni_title
+        major_id = ed.get("majorsrefId")
+        major_title = ed.get("majorsRefTitle") or ed.get("majorsrefTitle") or ed.get("major_title")
+        if not major_id and major_title:
+            major_match = lookups.resolve_major(str(major_title))
+            if major_match:
+                major_id = major_match.get("id")
+                major_title = major_match.get("title") or major_title
+        put_educations.append({
+            "resumeId": resume_id_int,
+            "id": int(ed["id"]),
+            "universityRefId": int(uni_id) if uni_id else None,
+            "universityRefTitle": uni_title,
+            "grade": str(ed.get("grade")) if ed.get("grade") not in (None, "") else None,
+            "startDate": start_iso_ed,
+            "endDate": end_iso_ed,
+            "universityLevel": int(ed.get("universityLevel") or 10),
+            "educationLevel": int(ed.get("educationLevel") or 50),
+            "majorsrefId": int(major_id) if major_id else None,
+            "majorsRefTitle": major_title,
+            "description": ed.get("description") or "",
+        })
+    delete_edu_ids = [int(x) for x in (ov.get("delete_educational_record_ids") or []) if str(x).isdigit()]
+
+    put_courses: List[Dict[str, Any]] = []
+    for c in ov.get("update_course_documents") or []:
+        if not isinstance(c, dict) or not c.get("id"):
+            continue
+        try:
+            iy = int(c.get("issueYear") or 1400)
+        except (TypeError, ValueError):
+            iy = 1400
+        put_courses.append({
+            "id": int(c["id"]),
+            "title": str(c.get("title") or "").strip(),
+            "issueYear": iy,
+            "organization": c.get("organization") or "",
+            "description": c.get("description") or "",
+        })
+    delete_course_ids = [int(x) for x in (ov.get("delete_course_document_ids") or []) if str(x).isdigit()]
+
     return {
         "put_resume": put_resume.model_dump(),
         "put_job_seeker": put_job_seeker.model_dump(),
@@ -443,6 +568,14 @@ def build_write_payloads_from_state(
         "post_job_experiences": post_experiences,
         "post_educational_record": post_educations,
         "post_course_document": post_courses,
+        "post_job_seeker_skills": post_skills,
+        "delete_skill_ids": delete_skill_ids,
+        "put_job_experiences": put_experiences,
+        "delete_job_experience_ids": delete_exp_ids,
+        "put_educational_records": put_educations,
+        "delete_educational_record_ids": delete_edu_ids,
+        "put_course_documents": put_courses,
+        "delete_course_document_ids": delete_course_ids,
     }
 
 
@@ -575,13 +708,37 @@ class CvWriter:
                 if payloads["post_course_document"]:
                     client.post_course_document(payloads["post_course_document"], resume_id=cv_id_str)
 
+                # Step 4b: Skills POST & DELETE
+                if payloads.get("post_job_seeker_skills"):
+                    client.post_job_seeker_skill(payloads["post_job_seeker_skills"], resume_id=cv_id_str)
+                for sk_id in payloads.get("delete_skill_ids") or []:
+                    client.delete_job_seeker_skill(sk_id, resume_id=cv_id_str)
+
+                # Step 4c: Subsection PUT & DELETE (JobExperience, EducationalRecord, CourseDocument)
+                for exp_upd in payloads.get("put_job_experiences") or []:
+                    client.put_job_experience(exp_upd, resume_id=cv_id_str)
+                for exp_del_id in payloads.get("delete_job_experience_ids") or []:
+                    client.delete_job_experience(exp_del_id, resume_id=cv_id_str)
+                for edu_upd in payloads.get("put_educational_records") or []:
+                    client.put_educational_record(edu_upd, resume_id=cv_id_str)
+                for edu_del_id in payloads.get("delete_educational_record_ids") or []:
+                    client.delete_educational_record(edu_del_id, resume_id=cv_id_str)
+                for crs_upd in payloads.get("put_course_documents") or []:
+                    client.put_course_document(crs_upd, resume_id=cv_id_str)
+                for crs_del_id in payloads.get("delete_course_document_ids") or []:
+                    client.delete_course_document(crs_del_id, resume_id=cv_id_str)
+
                 # Step 5: Optional ChangeStatus
                 if change_status_to is not None:
                     SiteResumeStatus(int(change_status_to))  # Validate against official 6 codes
                     client.change_resume_status(cv_id_str, int(change_status_to))
 
-                # Step 6: Post-write verification via GET /Resume/GetById
-                verified_after = client.get_resume_by_id(cv_id_str)
+                # Step 6: Post-write verification via full bundle re-fetch & local cache refresh
+                fresh_bundle = client.fetch_full_resume_bundle(cv_id_str)
+                verified_after = fresh_bundle.get("resume_get_by_id") or {}
+                fresh_canonical = build_canonical_resume(fresh_bundle)
+                rec.raw_site_bundle_json = json.dumps(fresh_bundle, ensure_ascii=False)
+                rec.canonical_json = json.dumps(fresh_canonical.model_dump(), ensure_ascii=False)
                 CvRecordRepo.update_status(
                     db,
                     cv_id_str,

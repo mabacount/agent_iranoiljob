@@ -1362,17 +1362,93 @@ function renderCvDetail(detail, resetState = true) {
            </div>`
         : '';
 
-    const existingExpsHtml = (canonical.work_experiences || []).map(e =>
-        `<li class="p-2 bg-slate-50 rounded-lg border border-slate-200">${escapeHtml(e.title || e.job_title || '—')} <span class="text-slate-500">(${escapeHtml(e.start_date || e.start_year || '')} تا ${escapeHtml(e.end_date || e.end_year || 'اکنون')})</span></li>`
-    ).join('') || '<li class="text-slate-400">سابقه‌ای ثبت نشده است.</li>';
+    const existingExpsHtml = (canonical.work_experiences || []).map((e, idx) => {
+        const eid = e.id || '';
+        const sy = e.start_year || (e.start_date ? String(e.start_date).slice(0, 4) : '');
+        const ey = e.end_year || (e.end_date ? String(e.end_date).slice(0, 4) : '');
+        return `
+        <li class="existing-exp-item p-2 bg-slate-50 rounded-lg border border-slate-200 space-y-1.5" data-id="${escapeHtml(String(eid))}" data-deleted="false">
+            <div class="flex items-center justify-between gap-2">
+                <div class="existing-row-label truncate">
+                    <span class="font-bold text-slate-800">${escapeHtml(e.title || e.job_title || '—')}</span>
+                    <span class="text-slate-500 text-[10px]">(${escapeHtml(sy)} تا ${escapeHtml(ey || 'اکنون')})</span>
+                </div>
+                ${eid ? `<div class="flex items-center gap-1 shrink-0">
+                    <button type="button" onclick="toggleInlineEditRow(this)" class="px-1.5 py-0.5 bg-sky-100 hover:bg-sky-200 text-sky-800 rounded text-[10px] font-bold">✏️ ویرایش</button>
+                    <button type="button" onclick="toggleDeleteExistingRow(this)" class="px-1.5 py-0.5 bg-rose-100 hover:bg-rose-200 text-rose-800 rounded text-[10px] font-bold">🗑️ حذف</button>
+                </div>` : ''}
+            </div>
+            ${eid ? `<div class="inline-edit-box hidden pt-1.5 border-t border-slate-200 space-y-1" data-edited="false">
+                <input type="text" data-field="title" value="${escapeHtml(e.title || e.job_title || '')}" placeholder="عنوان شغل" class="w-full px-2 py-1 border border-slate-300 rounded bg-white text-[11px]">
+                <input type="text" data-field="location" value="${escapeHtml(e.location || '')}" placeholder="نام شرکت / محل" class="w-full px-2 py-1 border border-slate-300 rounded bg-white text-[11px]">
+                <input type="text" data-field="description" value="${escapeHtml(e.description || '')}" placeholder="شرح وظایف" class="w-full px-2 py-1 border border-slate-300 rounded bg-white text-[11px]">
+                <input type="hidden" data-field="startDate" value="${escapeHtml(e.start_date || '')}">
+                <input type="hidden" data-field="endDate" value="${escapeHtml(e.end_date || '')}">
+                <input type="hidden" data-field="jobPositionTypeRefId" value="${escapeHtml(String(e.job_position_type_ref_id || 45))}">
+            </div>` : ''}
+        </li>`;
+    }).join('') || '<li class="text-slate-400">سابقه‌ای ثبت نشده است.</li>';
 
-    const existingEdusHtml = (canonical.educations || []).map(e =>
-        `<li class="p-2 bg-slate-50 rounded-lg border border-slate-200">${escapeHtml(e.title || e.degree || '—')} — ${escapeHtml(e.university || e.university_title || '')}</li>`
-    ).join('') || '<li class="text-slate-400">مدرکی ثبت نشده است.</li>';
+    const existingEdusHtml = (canonical.educations || []).map(e => {
+        const eid = e.id || '';
+        return `
+        <li class="existing-edu-item p-2 bg-slate-50 rounded-lg border border-slate-200 space-y-1.5" data-id="${escapeHtml(String(eid))}" data-deleted="false">
+            <div class="flex items-center justify-between gap-2">
+                <div class="existing-row-label truncate">
+                    <span class="font-bold text-slate-800">${escapeHtml(e.title || e.degree || '—')}</span>
+                    <span class="text-slate-500 text-[10px]">— ${escapeHtml(e.university || e.university_title || '')}</span>
+                </div>
+                ${eid ? `<div class="flex items-center gap-1 shrink-0">
+                    <button type="button" onclick="toggleInlineEditRow(this)" class="px-1.5 py-0.5 bg-sky-100 hover:bg-sky-200 text-sky-800 rounded text-[10px] font-bold">✏️ ویرایش</button>
+                    <button type="button" onclick="toggleDeleteExistingRow(this)" class="px-1.5 py-0.5 bg-rose-100 hover:bg-rose-200 text-rose-800 rounded text-[10px] font-bold">🗑️ حذف</button>
+                </div>` : ''}
+            </div>
+            ${eid ? `<div class="inline-edit-box hidden pt-1.5 border-t border-slate-200 space-y-1" data-edited="false">
+                <select data-field="educationLevel" class="w-full px-2 py-1 border border-indigo-300 rounded bg-white text-[11px]">${_eduLevelOptionsHtml(e.education_level || 50)}</select>
+                <input type="text" data-field="majorsRefTitle" value="${escapeHtml(e.major || e.majorsref_title || '')}" placeholder="عنوان رشته" class="w-full px-2 py-1 border border-slate-300 rounded bg-white text-[11px]">
+                <input type="text" data-field="universityRefTitle" value="${escapeHtml(e.university || e.university_title || '')}" placeholder="نام دانشگاه" class="w-full px-2 py-1 border border-slate-300 rounded bg-white text-[11px]">
+                <input type="hidden" data-field="majorsrefId" value="${escapeHtml(String(e.majorsref_id || ''))}">
+                <input type="hidden" data-field="universityRefId" value="${escapeHtml(String(e.university_ref_id || ''))}">
+                <input type="hidden" data-field="startDate" value="${escapeHtml(e.start_date || '')}">
+                <input type="hidden" data-field="endDate" value="${escapeHtml(e.end_date || '')}">
+            </div>` : ''}
+        </li>`;
+    }).join('') || '<li class="text-slate-400">مدرکی ثبت نشده است.</li>';
 
-    const existingCoursesHtml = (canonical.course_documents || []).map(c =>
-        `<li class="p-2 bg-slate-50 rounded-lg border border-slate-200">${escapeHtml(c.title || '—')} <span class="text-slate-500">(${escapeHtml(c.organization || '')} ${escapeHtml(c.issue_year || '')})</span></li>`
-    ).join('') || '<li class="text-slate-400">دوره‌ای ثبت نشده است.</li>';
+    const existingCoursesHtml = (canonical.course_documents || []).map(c => {
+        const cid = c.id || '';
+        return `
+        <li class="existing-course-item p-2 bg-slate-50 rounded-lg border border-slate-200 space-y-1.5" data-id="${escapeHtml(String(cid))}" data-deleted="false">
+            <div class="flex items-center justify-between gap-2">
+                <div class="existing-row-label truncate">
+                    <span class="font-bold text-slate-800">${escapeHtml(c.title || '—')}</span>
+                    <span class="text-slate-500 text-[10px]">(${escapeHtml(c.organization || '')} ${escapeHtml(c.issue_year || '')})</span>
+                </div>
+                ${cid ? `<div class="flex items-center gap-1 shrink-0">
+                    <button type="button" onclick="toggleInlineEditRow(this)" class="px-1.5 py-0.5 bg-sky-100 hover:bg-sky-200 text-sky-800 rounded text-[10px] font-bold">✏️ ویرایش</button>
+                    <button type="button" onclick="toggleDeleteExistingRow(this)" class="px-1.5 py-0.5 bg-rose-100 hover:bg-rose-200 text-rose-800 rounded text-[10px] font-bold">🗑️ حذف</button>
+                </div>` : ''}
+            </div>
+            ${cid ? `<div class="inline-edit-box hidden pt-1.5 border-t border-slate-200 space-y-1" data-edited="false">
+                <input type="text" data-field="title" value="${escapeHtml(c.title || '')}" placeholder="عنوان دوره" class="w-full px-2 py-1 border border-slate-300 rounded bg-white text-[11px]">
+                <div class="grid grid-cols-2 gap-1">
+                    <input type="text" data-field="organization" value="${escapeHtml(c.organization || '')}" placeholder="مرکز برگزارکننده" class="px-2 py-1 border border-slate-300 rounded bg-white text-[11px]">
+                    <input type="number" data-field="issueYear" value="${escapeHtml(String(c.issue_year || ''))}" placeholder="سال اخذ" class="px-2 py-1 border border-slate-300 rounded bg-white text-[11px] mono">
+                </div>
+                <input type="text" data-field="description" value="${escapeHtml(c.description || '')}" placeholder="توضیحات دوره" class="w-full px-2 py-1 border border-slate-300 rounded bg-white text-[11px]">
+            </div>` : ''}
+        </li>`;
+    }).join('') || '<li class="text-slate-400">دوره‌ای ثبت نشده است.</li>';
+
+    const existingSkillsHtml = (canonical.skills || []).map(sk => {
+        const sid = sk.id || '';
+        const mLabel = (gMasteryLevels.find(m => m.id === Number(sk.mastery_level)) || {}).title || '';
+        return `
+        <span class="existing-skill-chip inline-flex items-center gap-1.5 px-2.5 py-1 bg-indigo-50 border border-indigo-200 text-indigo-900 rounded-lg text-[11px] font-bold" data-id="${escapeHtml(String(sid))}" data-deleted="false">
+            <span class="existing-row-label">${escapeHtml(sk.title || sk.skill_title || '—')}${mLabel ? ` <span class="text-[10px] text-indigo-600">(${escapeHtml(mLabel)})</span>` : ''}</span>
+            ${sid ? `<button type="button" onclick="toggleDeleteExistingSkill(this)" class="text-rose-600 hover:text-rose-800 font-black" title="حذف مهارت">✕</button>` : ''}
+        </span>`;
+    }).join('') || '<span class="text-slate-400 text-[11px]">مهارتی در سایت ثبت نشده است.</span>';
 
     const aiTabBody = `
         <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
@@ -1430,6 +1506,18 @@ function renderCvDetail(detail, resetState = true) {
                 <div>
                     <label class="block text-[11px] font-bold text-slate-600 mb-1">ایمیل (email)</label>
                     <input id="mfEmail" type="text" value="${escapeHtml(contact.email || '')}" class="w-full px-3 py-2 border border-slate-300 rounded-lg mono">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">جنسیت (gender)</label>
+                    <select id="mfGender" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">${_genderOptionsHtml(ident.gender)}</select>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">وضعیت تاهل (maritalStatus)</label>
+                    <select id="mfMaritalStatus" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">${_maritalOptionsHtml(ident.marital_status)}</select>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">نظام وظیفه (militaryServiceStatus)</label>
+                    <select id="mfMilitaryStatus" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">${_militaryOptionsHtml(ident.military_service_status)}</select>
                 </div>
             </div>
 
@@ -1489,12 +1577,16 @@ function renderCvDetail(detail, resetState = true) {
                         <option value="${escapeHtml(ident.city_id ?? '')}">${escapeHtml(ident.city_title || 'ابتدا استان را انتخاب کنید...')}</option>
                     </select>
                 </div>
-                <div class="flex items-end">
-                    <div class="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-[11px] text-slate-600">
-                        مهارت‌های ثبت‌شده در سایت:
-                        <span class="font-bold text-slate-800">${escapeHtml(((canonical.skills || []).map(sk => sk.title || sk.skill_title).filter(Boolean).join('، ')) || 'ثبت نشده')}</span>
-                    </div>
+            </div>
+
+            <!-- Section 2b: Software & Technical Skills Management (Live Search + Multi-Add + Delete) -->
+            <div class="pt-3 border-t border-slate-100 space-y-2.5">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <div class="font-bold text-slate-800">مهارت‌های نرم‌افزاری و تخصصی (جستجوی زنده + افزودن چندتایی + حذف)</div>
+                    <button type="button" onclick="addManualSkillRow()" class="px-2.5 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-[11px] font-bold">+ مهارت جدید</button>
                 </div>
+                <div class="flex flex-wrap gap-1.5">${existingSkillsHtml}</div>
+                <div id="manualSkillRows" class="grid grid-cols-1 md:grid-cols-2 gap-2"></div>
             </div>
 
             <!-- Section 3: Large Clean Biography Editor -->
@@ -1623,7 +1715,44 @@ const gEducationLevels = [
     { id: 70, title: 'دکترا' },
     { id: 0, title: 'عمومی' },
 ];
+const gGenderOptions = [
+    { id: 10, title: 'مرد' },
+    { id: 20, title: 'زن' },
+    { id: 30, title: 'نامشخص' },
+];
+const gMaritalOptions = [
+    { id: 10, title: 'متاهل' },
+    { id: 20, title: 'مجرد' },
+    { id: 30, title: 'نامشخص' },
+];
+const gMilitaryOptions = [
+    { id: 10, title: 'پایان خدمت' },
+    { id: 20, title: 'معافیت دائم' },
+    { id: 30, title: 'معافیت پزشکی' },
+    { id: 40, title: 'معافیت تحصیلی' },
+    { id: 50, title: 'در حال خدمت' },
+    { id: 60, title: 'مشمول' },
+    { id: 70, title: 'سایر / نامشخص' },
+];
+const gMasteryLevels = [
+    { id: 10, title: 'آشنایی مقدماتی' },
+    { id: 20, title: 'مقدماتی' },
+    { id: 30, title: 'متوسط' },
+    { id: 40, title: 'پیشرفته' },
+    { id: 50, title: 'تسلط کامل' },
+];
 let gManualRowSeq = 0;
+
+function _selectOptionsHtml(list, selectedId, placeholder) {
+    return `<option value="">${placeholder}</option>` +
+        list.map(it =>
+            `<option value="${it.id}" ${String(selectedId) === String(it.id) ? 'selected' : ''}>${escapeHtml(it.title)}</option>`
+        ).join('');
+}
+function _genderOptionsHtml(selectedId) { return _selectOptionsHtml(gGenderOptions, selectedId, '— انتخاب جنسیت —'); }
+function _maritalOptionsHtml(selectedId) { return _selectOptionsHtml(gMaritalOptions, selectedId, '— انتخاب وضعیت تاهل —'); }
+function _militaryOptionsHtml(selectedId) { return _selectOptionsHtml(gMilitaryOptions, selectedId, '— انتخاب نظام وظیفه —'); }
+function _masteryOptionsHtml(selectedId = 30) { return _selectOptionsHtml(gMasteryLevels, selectedId, '— سطح تسلط —'); }
 
 function _jobPositionOptionsHtml(selectedId) {
     return '<option value="">— انتخاب از لیست سایت —</option>' +
@@ -1643,8 +1772,8 @@ function liveLookupSearch(kind, query, menuId, inputId, hiddenId) {
     const menu = document.getElementById(menuId);
     if (!menu) return;
     const q = (query || '').trim();
-    if (kind === 'universities' && q.length < 2) {
-        menu.innerHTML = '<div class="p-2 text-[11px] text-slate-400">حداقل ۲ حرف از نام دانشگاه را تایپ کنید...</div>';
+    if ((kind === 'universities' || kind === 'skills') && q.length < 2) {
+        menu.innerHTML = `<div class="p-2 text-[11px] text-slate-400">حداقل ۲ حرف از نام ${kind === 'skills' ? 'مهارت' : 'دانشگاه'} را تایپ کنید...</div>`;
         menu.classList.remove('hidden');
         return;
     }
@@ -1728,6 +1857,68 @@ async function initManualFormLookups(detail) {
     if (document.getElementById('manualExpRows') && !document.getElementById('manualExpRows').children.length) addManualExpRow();
     if (document.getElementById('manualEduRows') && !document.getElementById('manualEduRows').children.length) addManualEduRow();
     if (document.getElementById('manualCourseRows') && !document.getElementById('manualCourseRows').children.length) addManualCourseRow();
+    if (document.getElementById('manualSkillRows') && !document.getElementById('manualSkillRows').children.length) addManualSkillRow();
+}
+
+function toggleInlineEditRow(btn) {
+    const item = btn.closest('li');
+    if (!item) return;
+    const box = item.querySelector('.inline-edit-box');
+    if (!box) return;
+    box.classList.toggle('hidden');
+    box.dataset.edited = box.classList.contains('hidden') ? 'false' : 'true';
+}
+
+function toggleDeleteExistingRow(btn) {
+    const item = btn.closest('li');
+    if (!item) return;
+    const isDel = item.dataset.deleted === 'true';
+    item.dataset.deleted = isDel ? 'false' : 'true';
+    const lbl = item.querySelector('.existing-row-label');
+    if (lbl) lbl.classList.toggle('line-through', !isDel);
+    item.classList.toggle('bg-rose-50', !isDel);
+    item.classList.toggle('border-rose-300', !isDel);
+    btn.innerText = !isDel ? '↩️ برگشت' : '🗑️ حذف';
+}
+
+function toggleDeleteExistingSkill(btn) {
+    const chip = btn.closest('.existing-skill-chip');
+    if (!chip) return;
+    const isDel = chip.dataset.deleted === 'true';
+    chip.dataset.deleted = isDel ? 'false' : 'true';
+    const lbl = chip.querySelector('.existing-row-label');
+    if (lbl) lbl.classList.toggle('line-through', !isDel);
+    chip.classList.toggle('bg-rose-100', !isDel);
+    chip.classList.toggle('border-rose-300', !isDel);
+    btn.innerText = !isDel ? '↩' : '✕';
+}
+
+function addManualSkillRow() {
+    const box = document.getElementById('manualSkillRows');
+    if (!box) return;
+    const rid = ++gManualRowSeq;
+    const skInp = `skInp_${rid}`, skHid = `skHid_${rid}`, skMenu = `skMenu_${rid}`;
+    const div = document.createElement('div');
+    div.className = 'manual-skill-row p-2.5 bg-purple-50/50 border border-purple-200 rounded-xl space-y-1.5';
+    div.innerHTML = `
+        <div class="flex items-center justify-between text-[10px] text-purple-700">
+            <span class="font-bold">مهارت جدید #${rid}</span>
+            <button type="button" onclick="this.closest('.manual-skill-row').remove()" class="text-rose-600 hover:underline font-bold">✕ حذف</button>
+        </div>
+        <div class="relative">
+            <input id="${skInp}" type="text" data-field="title" autocomplete="off"
+                   oninput="liveLookupSearch('skills', this.value, '${skMenu}', '${skInp}', '${skHid}')"
+                   onfocus="liveLookupSearch('skills', this.value, '${skMenu}', '${skInp}', '${skHid}')"
+                   placeholder="جستجوی مهارت (مثلاً AutoCAD, ETAP)..."
+                   class="w-full px-2.5 py-1.5 border border-purple-300 rounded-lg bg-white text-[11px]">
+            <input id="${skHid}" type="hidden" data-field="skillRefId" value="">
+            <div id="${skMenu}" class="hidden absolute z-40 left-0 right-0 mt-1 max-h-40 overflow-y-auto bg-white border border-purple-300 rounded-xl shadow-lg divide-y divide-slate-100"></div>
+        </div>
+        <select data-field="masteryLevel" class="w-full px-2 py-1.5 border border-purple-300 rounded-lg bg-white text-[11px]">
+            ${_masteryOptionsHtml(30)}
+        </select>
+    `;
+    box.appendChild(div);
 }
 
 async function onManualStateChanged(stateId, preselectCityId = null) {
@@ -1955,12 +2146,98 @@ async function saveFullManualForm() {
     const pos2Id = _intOrNull('mfPos2');
     const stId = _intOrNull('mfStateId');
     const ctId = _intOrNull('mfCityId');
+    const genId = _intOrNull('mfGender');
+    const marId = _intOrNull('mfMaritalStatus');
+    const milId = _intOrNull('mfMilitaryStatus');
     if (occ1Id !== null) approvedFields.occupationId = occ1Id;
     if (occ2Id !== null) approvedFields.secondOccupationId = occ2Id;
     if (pos1Id !== null) approvedFields.jobPositionTypeRefId = pos1Id;
     if (pos2Id !== null) approvedFields.secondJobPositionTypeRefId = pos2Id;
     if (stId !== null) approvedFields.stateId = stId;
     if (ctId !== null) approvedFields.cityId = ctId;
+    if (genId !== null) approvedFields.gender = genId;
+    if (marId !== null) approvedFields.maritalStatus = marId;
+    if (milId !== null) approvedFields.militaryServiceStatus = milId;
+
+    // Collect Skills (new + delete)
+    const newSkills = [];
+    document.querySelectorAll('#manualSkillRows .manual-skill-row').forEach(row => {
+        const title = (row.querySelector('[data-field="title"]')?.value || '').trim();
+        if (!title) return;
+        const refId = parseInt(row.querySelector('[data-field="skillRefId"]')?.value || '', 10) || null;
+        const mastery = parseInt(row.querySelector('[data-field="masteryLevel"]')?.value || '30', 10) || 30;
+        newSkills.push({ title, skillRefId: refId, masteryLevel: mastery });
+    });
+    if (newSkills.length) approvedFields.new_skills = newSkills;
+    const delSkillIds = [];
+    document.querySelectorAll('.existing-skill-chip[data-deleted="true"]').forEach(el => {
+        const id = parseInt(el.dataset.id || '', 10);
+        if (!isNaN(id)) delSkillIds.push(id);
+    });
+    if (delSkillIds.length) approvedFields.delete_skill_ids = delSkillIds;
+
+    // Collect Existing Subsection Edits & Deletions
+    const updExps = [], delExpIds = [];
+    document.querySelectorAll('.existing-exp-item').forEach(el => {
+        const id = parseInt(el.dataset.id || '', 10);
+        if (isNaN(id)) return;
+        if (el.dataset.deleted === 'true') { delExpIds.push(id); return; }
+        const box = el.querySelector('.inline-edit-box');
+        if (box && box.dataset.edited === 'true') {
+            updExps.push({
+                id,
+                title: (box.querySelector('[data-field="title"]')?.value || '').trim(),
+                location: (box.querySelector('[data-field="location"]')?.value || '').trim(),
+                description: (box.querySelector('[data-field="description"]')?.value || '').trim(),
+                startDate: box.querySelector('[data-field="startDate"]')?.value || null,
+                endDate: box.querySelector('[data-field="endDate"]')?.value || null,
+                jobPositionTypeRefId: parseInt(box.querySelector('[data-field="jobPositionTypeRefId"]')?.value || '45', 10) || 45,
+            });
+        }
+    });
+    if (updExps.length) approvedFields.update_job_experiences = updExps;
+    if (delExpIds.length) approvedFields.delete_job_experience_ids = delExpIds;
+
+    const updEdus = [], delEduIds = [];
+    document.querySelectorAll('.existing-edu-item').forEach(el => {
+        const id = parseInt(el.dataset.id || '', 10);
+        if (isNaN(id)) return;
+        if (el.dataset.deleted === 'true') { delEduIds.push(id); return; }
+        const box = el.querySelector('.inline-edit-box');
+        if (box && box.dataset.edited === 'true') {
+            updEdus.push({
+                id,
+                educationLevel: parseInt(box.querySelector('[data-field="educationLevel"]')?.value || '50', 10) || 50,
+                majorsRefTitle: (box.querySelector('[data-field="majorsRefTitle"]')?.value || '').trim(),
+                universityRefTitle: (box.querySelector('[data-field="universityRefTitle"]')?.value || '').trim(),
+                majorsrefId: parseInt(box.querySelector('[data-field="majorsrefId"]')?.value || '', 10) || null,
+                universityRefId: parseInt(box.querySelector('[data-field="universityRefId"]')?.value || '', 10) || null,
+                startDate: box.querySelector('[data-field="startDate"]')?.value || null,
+                endDate: box.querySelector('[data-field="endDate"]')?.value || null,
+            });
+        }
+    });
+    if (updEdus.length) approvedFields.update_educational_records = updEdus;
+    if (delEduIds.length) approvedFields.delete_educational_record_ids = delEduIds;
+
+    const updCourses = [], delCourseIds = [];
+    document.querySelectorAll('.existing-course-item').forEach(el => {
+        const id = parseInt(el.dataset.id || '', 10);
+        if (isNaN(id)) return;
+        if (el.dataset.deleted === 'true') { delCourseIds.push(id); return; }
+        const box = el.querySelector('.inline-edit-box');
+        if (box && box.dataset.edited === 'true') {
+            updCourses.push({
+                id,
+                title: (box.querySelector('[data-field="title"]')?.value || '').trim(),
+                organization: (box.querySelector('[data-field="organization"]')?.value || '').trim(),
+                issueYear: parseInt(box.querySelector('[data-field="issueYear"]')?.value || '1400', 10) || 1400,
+                description: (box.querySelector('[data-field="description"]')?.value || '').trim(),
+            });
+        }
+    });
+    if (updCourses.length) approvedFields.update_course_documents = updCourses;
+    if (delCourseIds.length) approvedFields.delete_course_document_ids = delCourseIds;
 
     // Collect unlimited Experience rows
     const newExps = [];

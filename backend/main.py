@@ -899,6 +899,22 @@ def lookup_universities(q: str = Query(default="")):
         raise HTTPException(status_code=502, detail=f"خطا در جستجوی دانشگاه از سایت: {exc}")
 
 
+@app.get("/api/lookups/skills")
+def lookup_skills(q: str = Query(default="")):
+    query = q.strip()
+    if len(query) < 2:
+        return {"items": []}
+    cache_key = f"skill:{query.lower()}"
+    if cache_key in _LOOKUP_CACHE:
+        return {"items": _LOOKUP_CACHE[cache_key]}
+    try:
+        items = _norm_lookup_items(IranOilJobApiClient().search_skills(title=query, page=1, page_size=25), limit=25)
+        _LOOKUP_CACHE[cache_key] = items
+        return {"items": items}
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"خطا در جستجوی مهارت از سایت: {exc}")
+
+
 @app.post("/api/sync/unreviewed")
 def sync_unreviewed_resumes(
     limit: int = 25,

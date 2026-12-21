@@ -341,6 +341,14 @@ class IranOilJobApiClient:
         data = self._request("GET", "/UniversityRef", params={"Title": title})
         return data if isinstance(data, list) else []
 
+    def search_skills(self, title: str, page: int = 1, page_size: int = 25) -> List[Dict[str, Any]]:
+        data = self._request(
+            "GET",
+            "/SkillRef/SearchByTitle",
+            params={"Title": title, "Page": int(page), "PageSize": int(page_size)},
+        )
+        return data if isinstance(data, list) else (data or {}).get("items", [])
+
     # ------------------------------------------------------------------
     # Write Endpoints (Exact HAR Contract G02_03 - All return 200 OK empty)
     # ------------------------------------------------------------------
@@ -403,6 +411,78 @@ class IranOilJobApiClient:
             "POST",
             "/CourseDocument",
             json_body=payload,
+            resume_id=resume_id,
+            expect_empty_ok=True,
+        )
+
+    def put_job_experience(self, payload: Dict[str, Any], resume_id: Any) -> Dict[str, Any]:
+        return self._request(
+            "PUT",
+            "/JobExperience",
+            json_body=payload,
+            resume_id=resume_id,
+            expect_empty_ok=True,
+        )
+
+    def delete_job_experience(self, exp_id: int, resume_id: Any) -> Dict[str, Any]:
+        return self._request(
+            "DELETE",
+            "/JobExperience",
+            params={"Id": int(exp_id), "ResumeId": int(resume_id)},
+            resume_id=resume_id,
+            expect_empty_ok=True,
+        )
+
+    def put_educational_record(self, payload: Dict[str, Any], resume_id: Any) -> Dict[str, Any]:
+        return self._request(
+            "PUT",
+            "/EducationalRecord",
+            json_body=payload,
+            resume_id=resume_id,
+            expect_empty_ok=True,
+        )
+
+    def delete_educational_record(self, edu_id: int, resume_id: Any) -> Dict[str, Any]:
+        return self._request(
+            "DELETE",
+            "/EducationalRecord",
+            params={"Id": int(edu_id), "ResumeId": int(resume_id)},
+            resume_id=resume_id,
+            expect_empty_ok=True,
+        )
+
+    def put_course_document(self, payload: Dict[str, Any], resume_id: Any) -> Dict[str, Any]:
+        return self._request(
+            "PUT",
+            "/CourseDocument",
+            json_body=payload,
+            resume_id=resume_id,
+            expect_empty_ok=True,
+        )
+
+    def delete_course_document(self, course_id: int, resume_id: Any) -> Dict[str, Any]:
+        return self._request(
+            "DELETE",
+            "/CourseDocument",
+            params={"Id": int(course_id)},
+            resume_id=resume_id,
+            expect_empty_ok=True,
+        )
+
+    def post_job_seeker_skill(self, payload: Dict[str, Any], resume_id: Any) -> Dict[str, Any]:
+        return self._request(
+            "POST",
+            "/JobSeekerSkill",
+            json_body=payload,
+            resume_id=resume_id,
+            expect_empty_ok=True,
+        )
+
+    def delete_job_seeker_skill(self, skill_id: int, resume_id: Any) -> Dict[str, Any]:
+        return self._request(
+            "DELETE",
+            "/JobSeekerSkill",
+            params={"Id": int(skill_id)},
             resume_id=resume_id,
             expect_empty_ok=True,
         )
