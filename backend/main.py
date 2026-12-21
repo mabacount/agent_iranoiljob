@@ -54,6 +54,7 @@ from backend.database.repository import (
 from backend.notifications.faraz_sms_client import FarazSmsClient
 from backend.policy.policy_rag import PolicyRagEngine
 from backend.policy.seed_cards import ensure_seed_policies_loaded
+from backend.rpa.api_client import IranOilJobApiClient
 from backend.rpa.crawler import CvCrawler, PortalSyncManager
 from backend.rpa.writer import CvWriter
 from backend.schemas.canonical import (
@@ -775,6 +776,127 @@ def get_async_portal_sync_progress():
 @app.post("/api/sync/cancel")
 def cancel_async_portal_sync():
     return PortalSyncManager.get_instance().cancel_active_sync()
+
+
+# ==============================================================================
+# Live Site Reference Lookups (States, Cities, Occupations, Positions, Majors, Universities)
+# ==============================================================================
+_LOOKUP_CACHE: Dict[str, Any] = {}
+
+
+def _norm_lookup_items(raw_list: Any, limit: int = 50) -> List[Dict[str, Any]]:
+    out: List[Dict[str, Any]] = []
+    if not isinstance(raw_list, list):
+        return out
+    for item in raw_list:
+        if not isinstance(item, dict):
+            continue
+        iid = item.get("id") if item.get("id") is not None else item.get("value")
+        title = item.get("title") or item.get("name") or item.get("text") or ""
+        title = str(title).strip()
+        if iid is None or not title:
+            continue
+        out.append({"id": iid, "title": title})
+        if len(out) >= limit:
+            break
+    return out
+
+
+@app.get("/api/lookups/education-levels")
+def lookup_education_levels():
+    from backend.schemas.canonical import EDUCATION_LEVEL_LABELS_FA
+    order = [40, 80, 50, 60, 70, 0]
+    items = [{"id": code, "title": EDUCATION_LEVEL_LABELS_FA[code]} for code in order if code in EDUCATION_LEVEL_LABELS_FA]
+    return {"items": items}
+
+
+@app.get("/api/lookups/job-positions")
+def lookup_job_positions():
+    from backend.schemas.canonical import JOB_POSITION_TYPE_LABELS_FA
+    cached = _LOOKUP_CACHE.get("job_positions")
+    if cached:
+        return {"items": cached}
+    try:
+        items = _norm_lookup_items(IranOilJobApiClient().get_job_position_types(), limit=100)
+        if items:
+            _LOOKUP_CACHE["job_positions"] = items
+            return {"items": items}
+    except Exception:
+        pass
+    fallback = [{"id": k, "title": v} for k, v in JOB_POSITION_TYPE_LABELS_FA.items()]
+    return {"items": fallback}
+
+
+@app.get("/api/lookups/states")
+def lookup_states():
+    cached = _LOOKUP_CACHE.get("states")
+    if cached:
+        return {"items": cached}
+    try:
+        items = _norm_lookup_items(IranOilJobApiClient().get_all_states(), limit=100)
+        if items:
+            _LOOKUP_CACHE["states"] = items
+        return {"items": items}
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"خطا در استعلام لیست استان‌ها از سایت: {exc}")
+
+
+@app.get("/api/lookups/cities")
+def lookup_cities(state_id: int = Query(...)):
+    cache_key = f"cities:{int(state_id)}"
+    cached = _LOOKUP_CACHE.get(cache_key)
+    if cached is not None:
+        return {"items": cached}
+    try:
+        items = _norm_lookup_items(IranOilJobApiClient().get_cities_by_state(int(state_id)), limit=300)
+        _LOOKUP_CACHE[cache_key] = items
+        return {"items": items}
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"خطا در استعلام شهرهای استان {state_id}: {exc}")
+
+
+@app.get("/api/lookups/occupations")
+def lookup_occupations(q: str = Query(default="")):
+    query = q.strip()
+    cache_key = f"occ:{query.lower()}"
+    if cache_key in _LOOKUP_CACHE:
+        return {"items": _LOOKUP_CACHE[cache_key]}
+    try:
+        items = _norm_lookup_items(IranOilJobApiClient().get_occupations(title=query or None), limit=40)
+        _LOOKUP_CACHE[cache_key] = items
+        return {"items": items}
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"خطا در جستجوی عنوان شغلی از سایت: {exc}")
+
+
+@app.get("/api/lookups/majors")
+def lookup_majors(q: str = Query(default="")):
+    query = q.strip()
+    cache_key = f"maj:{query.lower()}"
+    if cache_key in _LOOKUP_CACHE:
+        return {"items": _LOOKUP_CACHE[cache_key]}
+    try:
+        items = _norm_lookup_items(IranOilJobApiClient().get_majors(title=query or None), limit=40)
+        _LOOKUP_CACHE[cache_key] = items
+        return {"items": items}
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"خطا در جستجوی رشته تحصیلی از سایت: {exc}")
+
+
+@app.get("/api/lookups/universities")
+def lookup_universities(q: str = Query(default="")):
+    query = q.strip()
+    if len(query) < 2:
+        return {"items": []}
+    cache_key = f"uni:{query.lower()}"
+    if cache_key in _LOOKUP_CACHE:
+        return {"items": _LOOKUP_CACHE[cache_key]}
+    try:
+        items = _norm_lookup_items(IranOilJobApiClient().search_universities(title=query), limit=40)
+        _LOOKUP_CACHE[cache_key] = items
+        return {"items": items}
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"خطا در جستجوی دانشگاه از سایت: {exc}")
 
 
 @app.post("/api/sync/unreviewed")
