@@ -158,6 +158,18 @@
         <!-- ============================================================== -->
         <!-- TAB 1: CV AUDIT & HITL WORKSPACE                               -->
         <!-- ============================================================== -->
+        <!-- LIVE ACTIVITY & NEXT-STEP GUIDANCE BAR -->
+        <div id="liveActivityBar" class="bg-sky-50 border-b border-sky-200 px-5 py-2 flex items-center justify-between flex-wrap gap-2 text-xs">
+            <div class="flex items-center gap-2">
+                <span id="activitySpinner" class="hidden inline-block w-3.5 h-3.5 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin"></span>
+                <span id="activityStatusText" class="font-bold text-slate-800">وضعیت فعلی: آماده دریافت دستور شما</span>
+            </div>
+            <div class="flex items-center gap-3 flex-wrap">
+                <span id="activityQueueBadge" class="badge bg-amber-100 text-amber-900">صف AI: دستی (ارسال دونه‌دونه با تایید شما)</span>
+                <span id="activityNextStep" class="text-slate-600">گام بعدی: یک رزومه از ستون راست انتخاب کنید.</span>
+            </div>
+        </div>
+
         <section id="tab-workspace" class="flex-1 flex overflow-hidden">
             <!-- Left Sidebar: Filters & CV List -->
             <aside class="w-80 bg-white border-l border-slate-200 flex flex-col shrink-0">
@@ -333,13 +345,59 @@
                         ذخیره تنظیمات ایمنی
                     </button>
 
-                    <div class="pt-3 border-t border-slate-100 space-y-2">
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs font-bold text-slate-700">انتخاب مدل فعال (LM Studio / Antigravity CLI / OpenAI)</span>
-                            <button onclick="testActiveAiModel()" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold rounded-lg">
-                                تست پاسخ مدل
-                            </button>
+                    <!-- Direct API / Provider Connection Form -->
+                    <div class="pt-3 border-t border-slate-100 space-y-2.5">
+                        <div class="flex items-center justify-between flex-wrap gap-2">
+                            <span class="text-xs font-black text-slate-800">🔌 اتصال مستقیم به مدل با API (OpenRouter / OpenAI / Gemini / LM Studio)</span>
+                            <div class="flex items-center gap-1">
+                                <button type="button" onclick="fillApiPreset('openrouter')" class="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 rounded text-[10px] font-bold text-slate-700">OpenRouter</button>
+                                <button type="button" onclick="fillApiPreset('openai')" class="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 rounded text-[10px] font-bold text-slate-700">OpenAI</button>
+                                <button type="button" onclick="fillApiPreset('gemini')" class="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 rounded text-[10px] font-bold text-slate-700">Gemini API</button>
+                                <button type="button" onclick="fillApiPreset('local')" class="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 rounded text-[10px] font-bold text-slate-700">LM Studio</button>
+                            </div>
                         </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
+                            <div>
+                                <label class="block text-[10px] text-slate-500 mb-0.5">ارائه‌دهنده (Provider)</label>
+                                <select id="cfgLlmProvider" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white">
+                                    <option value="openai_api">API ابری استاندارد (OpenAI / OpenRouter / Gemini)</option>
+                                    <option value="antigravity_cli">Antigravity CLI (محلی)</option>
+                                    <option value="local">مدل لوکال (LM Studio / Ollama)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-slate-500 mb-0.5">نام مدل (Model ID)</label>
+                                <input id="cfgAiModelName" type="text" placeholder="مثلاً google/gemini-2.5-flash یا gpt-4o-mini" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg mono">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-slate-500 mb-0.5">آدرس پایه API (Base URL)</label>
+                                <input id="cfgAiEndpoint" type="text" placeholder="https://openrouter.ai/api/v1" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg mono">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-slate-500 mb-0.5">کلید API (API Key)</label>
+                                <input id="cfgAiApiKey" type="password" placeholder="sk-... (در صورت خالی بودن کلید قبلی حفظ می‌شود)" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg mono">
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between flex-wrap gap-2 text-xs">
+                            <div class="flex items-center gap-3">
+                                <label class="flex items-center gap-1.5">
+                                    <input id="cfgAiUseVision" type="checkbox" checked> <span>خوانش تصویر (Vision)</span>
+                                </label>
+                                <label class="flex items-center gap-1.5">
+                                    <span>تایم‌اوت (ثانیه):</span>
+                                    <input id="cfgAiTimeout" type="number" value="600" min="30" max="1200" class="w-20 px-2 py-1 border border-slate-300 rounded-lg mono">
+                                </label>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <button onclick="saveApiModelConfig()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg">💾 ذخیره اتصال API</button>
+                                <button onclick="testActiveAiModel()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg">⚡ تست پاسخ مدل</button>
+                            </div>
+                        </div>
+                        <div id="aiTestResultBox" class="hidden p-2.5 rounded-lg text-xs"></div>
+                    </div>
+
+                    <div class="pt-3 border-t border-slate-100 space-y-2">
+                        <div class="text-xs font-bold text-slate-700">مدل‌های شناسایی‌شده محلی / CLI (انتخاب سریع)</div>
                         <div id="aiModelsContainer" class="space-y-1.5 text-xs"></div>
                     </div>
                 </div>
@@ -459,6 +517,32 @@ async function loadSystemStatus() {
         const qBtn = document.getElementById('btnQueueToggle');
         qBtn.textContent = gStatus.ai_queue.is_paused ? 'ادامه صف AI' : 'توقف صف AI';
 
+        const qBadge = document.getElementById('activityQueueBadge');
+        if (qBadge) {
+            if (gStatus.ai_queue.current_cv_id) {
+                qBadge.textContent = `⚙️ AI در حال تحلیل #${gStatus.ai_queue.current_cv_id}`;
+                qBadge.className = 'badge bg-indigo-100 text-indigo-900';
+            } else if (gStatus.ai_queue.is_paused) {
+                qBadge.textContent = '⏸️ صف AI: دستی (ارسال دونه‌دونه با تایید شما)';
+                qBadge.className = 'badge bg-amber-100 text-amber-900';
+            } else {
+                qBadge.textContent = `▶️ صف AI: خودکار (${gStatus.ai_queue.waiting_count || 0} در انتظار)`;
+                qBadge.className = 'badge bg-emerald-100 text-emerald-900';
+            }
+        }
+        const pSel = document.getElementById('cfgLlmProvider');
+        if (pSel && !pSel.dataset.touched) {
+            pSel.value = gStatus.ai.provider || 'local';
+            const epIn = document.getElementById('cfgAiEndpoint');
+            const mdIn = document.getElementById('cfgAiModelName');
+            const vsIn = document.getElementById('cfgAiUseVision');
+            const toIn = document.getElementById('cfgAiTimeout');
+            if (epIn && !epIn.value) epIn.value = gStatus.ai.endpoint || '';
+            if (mdIn && !mdIn.value) mdIn.value = gStatus.ai.model_name || '';
+            if (vsIn) vsIn.checked = !!gStatus.ai.use_vision;
+            if (toIn) toIn.value = gStatus.ai.timeout_seconds || 600;
+        }
+
         // Update per-status counts inside the 6-status dropdown so operator sees where CVs are
         const bySt = gStatus.counts?.by_site_status || {};
         const sel = document.getElementById('filterSiteStatus');
@@ -497,9 +581,10 @@ async function loadPortalStats() {
 }
 
 async function syncPortalWithStatus(statusCode = 'AUTO') {
+    setActivityState(`🔄 در حال دریافت رزومه‌های زنده از پرتال (وضعیت: ${statusCode})... لطفاً صبر کنید.`, 'در حال همگام‌سازی کارتابل با آمار زنده سایت...', true);
     try {
         showToast(`در حال همگام‌سازی رزومه‌ها از پرتال (وضعیت: ${statusCode})...`);
-        const res = await apiFetch(`/api/sync/unreviewed?limit=25&status=${encodeURIComponent(statusCode)}`, { method: 'POST' });
+        const res = await apiFetch(`/api/sync/unreviewed?limit=25&status=${encodeURIComponent(statusCode)}&mirror_portal=true`, { method: 'POST' });
         const syncedCount = res.synced_count ?? res.total_fetched ?? res.count ?? 0;
         document.getElementById('filterSiteStatus').value = (statusCode === 'AUTO' || statusCode === 'ALL') ? '' : statusCode;
         document.getElementById('filterSubStatus').value = '';
@@ -507,6 +592,7 @@ async function syncPortalWithStatus(statusCode = 'AUTO') {
         await loadSystemStatus();
         await loadPortalStats();
         await loadCvList();
+        setActivityState(`✅ همگام‌سازی با پرتال انجام شد (${syncedCount} مورد دریافت شد).`, 'گام بعدی: یک رزومه از ستون راست انتخاب کنید.', false);
         showToast(`همگام‌سازی انجام شد (${syncedCount} مورد) و کارتابل بروزرسانی شد.`);
     } catch (err) {
         showToast(`خطا در همگام‌سازی: ${err.message}`, true);
@@ -563,9 +649,14 @@ function renderCvList() {
     }
     container.innerHTML = filtered.map(cv => {
         const active = String(cv.cv_id) === String(gSelectedCvId);
-        const hitlBadge = cv.operator_approved
-            ? '<span class="badge bg-emerald-100 text-emerald-800">HITL تایید شده</span>'
-            : '<span class="badge bg-slate-100 text-slate-600">در انتظار HITL</span>';
+        const pipeMap = {
+            'DOWNLOADED_WAITING_AI': '<span class="badge bg-amber-100 text-amber-800">⏳ آماده ارسال به AI</span>',
+            'AI_PROCESSING': '<span class="badge bg-indigo-100 text-indigo-800">⚙️ در حال تحلیل AI</span>',
+            'READY_FOR_REVIEW': '<span class="badge bg-sky-100 text-sky-800">🤖 آماده تایید دونه‌دونه</span>',
+            'APPROVED_BY_OPERATOR': '<span class="badge bg-emerald-100 text-emerald-800">✅ تایید HITL شد</span>',
+            'SYNCED_TO_SITE': '<span class="badge bg-teal-100 text-teal-800">🚀 اعمال‌شده روی سایت</span>',
+        };
+        const hitlBadge = pipeMap[cv.local_pipeline_status] || '<span class="badge bg-slate-100 text-slate-600">در انتظار بررسی</span>';
         const conflictBadge = cv.conflict_count > 0
             ? `<span class="badge bg-rose-100 text-rose-700">${cv.conflict_count} مغایرت</span>`
             : '';
@@ -601,15 +692,163 @@ async function selectCv(cvId) {
     }
 }
 
-function renderCvDetail(detail) {
+let gActionPlanState = {};
+let gLastExecutionReceipt = null;
+let gCvSubTab = 'ai'; // 'ai' | 'manual'
+
+function setActivityState(statusText, nextStepText = '', isBusy = false) {
+    const stEl = document.getElementById('activityStatusText');
+    const nsEl = document.getElementById('activityNextStep');
+    const spEl = document.getElementById('activitySpinner');
+    const barEl = document.getElementById('liveActivityBar');
+    if (stEl) stEl.textContent = statusText;
+    if (nsEl && nextStepText) nsEl.textContent = nextStepText;
+    if (spEl) spEl.classList.toggle('hidden', !isBusy);
+    if (barEl) {
+        barEl.className = isBusy
+            ? 'bg-indigo-50 border-b border-indigo-200 px-5 py-2 flex items-center justify-between flex-wrap gap-2 text-xs'
+            : 'bg-sky-50 border-b border-sky-200 px-5 py-2 flex items-center justify-between flex-wrap gap-2 text-xs';
+    }
+}
+
+function stripHtmlForEditor(raw) {
+    if (!raw) return '';
+    return String(raw)
+        .replace(/<\/p>\s*<p[^>]*>/gi, '\n\n')
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<[^>]+>/g, '')
+        .replace(/&nbsp;/g, ' ')
+        .trim();
+}
+
+function _initActionPlanState(detail) {
+    gActionPlanState = {};
+    (detail.action_plan || []).forEach(act => {
+        const cleanVal = act.kind === 'biography'
+            ? stripHtmlForEditor(act.proposed_value ?? '')
+            : (act.proposed_value ?? '');
+        gActionPlanState[act.action_id] = {
+            approved: !!act.default_approved,
+            editedValue: cleanVal,
+            kind: act.kind,
+            field_key: act.field_key,
+            read_only: !!act.read_only,
+            title_fa: act.title_fa,
+        };
+    });
+}
+
+function switchCvSubTab(mode) {
+    gCvSubTab = mode;
+    if (gSelectedDetail) renderCvDetail(gSelectedDetail, false);
+}
+
+function toggleActionApproval(actionId, isApproved) {
+    if (!gActionPlanState[actionId] || gActionPlanState[actionId].read_only) return;
+    gActionPlanState[actionId].approved = !!isApproved;
+    if (gSelectedDetail) renderCvDetail(gSelectedDetail, false);
+}
+
+function updateActionEditedValue(actionId, val) {
+    if (!gActionPlanState[actionId]) return;
+    gActionPlanState[actionId].editedValue = val;
+    if (!gActionPlanState[actionId].read_only) {
+        gActionPlanState[actionId].approved = true;
+    }
+    _refreshApprovedCounter();
+}
+
+function _refreshApprovedCounter() {
+    const count = Object.values(gActionPlanState).filter(x => x.approved && !x.read_only).length;
+    const btn = document.getElementById('btnExecuteApprovedPlan');
+    if (btn) btn.textContent = `🚀 تایید نهایی و اجرای ${count} اقدام انتخاب‌شده روی سایت`;
+}
+
+function toggleFeedbackBox(actionId) {
+    const box = document.getElementById(`fb-box-${CSS.escape(actionId)}`);
+    if (box) box.classList.toggle('hidden');
+}
+
+async function submitActionFeedback(actionId, fieldKey, actionTitle) {
+    if (!gSelectedCvId) return;
+    const inp = document.getElementById(`fb-input-${CSS.escape(actionId)}`);
+    const note = (inp?.value || '').trim();
+    if (note.length < 4) {
+        showToast('لطفاً نکته یا قانون اصلاحی را کامل‌تر بنویسید (حداقل ۴ کاراکتر).', true);
+        return;
+    }
+    try {
+        const res = await apiFetch(`/api/cvs/${encodeURIComponent(gSelectedCvId)}/feedback`, {
+            method: 'POST',
+            body: JSON.stringify({
+                field_key: fieldKey || 'general',
+                action_title: actionTitle || `قانون اپراتور (${fieldKey})`,
+                feedback_note: note,
+                create_policy_card: true,
+                scope: 'GLOBAL',
+            }),
+        });
+        showToast(res.message || 'قانون جدید در حافظه AI ثبت و نمایه‌سازی شد.');
+        if (inp) inp.value = '';
+        const box = document.getElementById(`fb-box-${CSS.escape(actionId)}`);
+        if (box) {
+            box.innerHTML = `
+                <div class="p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-900 flex items-center justify-between flex-wrap gap-2">
+                    <span>✅ کارت قانون <strong class="mono">${escapeHtml(res.rule_id || '')}</strong> در Policy RAG فعال شد و از این به بعد رعایت می‌شود.</span>
+                    <button onclick="analyzeCurrentCv()" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[11px] font-bold">🔄 تحلیل مجدد این رزومه با قانون جدید</button>
+                </div>
+            `;
+        }
+        await loadPolicies();
+    } catch (err) {
+        showToast(`خطا در ثبت نکته یادگیری: ${err.message}`, true);
+    }
+}
+
+function _statusOptionsHtml(selectedVal) {
+    const opts = [
+        ['60', '۶۰ — بررسی نشده'],
+        ['30', '۳۰ — در انتظار پاسخ کاربر'],
+        ['40', '۴۰ — در انتظار تایید'],
+        ['50', '۵۰ — در انتظار تایید نهایی'],
+        ['10', '۱۰ — تایید شده'],
+        ['20', '۲۰ — رد شده'],
+    ];
+    return opts.map(([code, lbl]) =>
+        `<option value="${code}" ${String(selectedVal) === code ? 'selected' : ''}>${lbl}</option>`
+    ).join('');
+}
+
+function renderCvDetail(detail, resetState = true) {
+    if (resetState) _initActionPlanState(detail);
     const s = detail.summary;
     const rules = detail.rules_report || {};
     const photo = detail.photo_moderation || {};
-    const san = detail.sanitization_report || {};
-    const mappings = detail.field_mappings || [];
+    const actionPlan = detail.action_plan || [];
+    const canonical = detail.canonical || {};
+    const ident = canonical.identity || {};
+    const contact = canonical.contact || {};
+    const career = canonical.career || {};
+    const descs = canonical.descriptions || {};
+    const auditLogs = detail.recent_audit_logs || [];
+    const isUnanalyzed = s.local_pipeline_status === 'DOWNLOADED_WAITING_AI';
 
-    const secondOccHtml = s.second_occupation_title
-        ? `<span class="badge bg-slate-200 text-slate-800">🔒 عنوان شغلی دوم (فقط خواندنی): ${escapeHtml(s.second_occupation_title)}</span>`
+    if (isUnanalyzed) {
+        setActivityState(
+            `رزومه #${s.cv_id} (${s.applicant_name || 'بدون نام'}) انتخاب شد — هنوز به هوش مصنوعی ارسال نشده.`,
+            'گام بعدی: دکمه «🤖 ارسال به هوش مصنوعی» را بزنید یا در تب «ویرایش کامل فرم» دستی ویرایش کنید.',
+            false
+        );
+    } else {
+        setActivityState(
+            `رزومه #${s.cv_id} (${s.applicant_name || 'بدون نام'}) تحلیل شده است.`,
+            'گام بعدی: پیشنهادها را دونه‌دونه تایید/ویرایش کنید و «🚀 اجرای اقدامات انتخاب‌شده» را بزنید.',
+            false
+        );
+    }
+
+    const secondOccBadge = s.second_occupation_title
+        ? `<span class="badge bg-slate-200 text-slate-800">عنوان دوم: ${escapeHtml(s.second_occupation_title)} (قابل ویرایش دستی)</span>`
         : '';
 
     const photoHtml = photo.decision
@@ -622,31 +861,98 @@ function renderCvDetail(detail) {
            </div>`
         : '';
 
-    const diffRows = mappings.map(m => {
-        const confPct = Math.round((m.pdf_confidence || 0) * 100);
-        const confClass = confPct >= 85 ? 'text-emerald-700' : (confPct > 0 ? 'text-amber-700' : 'text-slate-400');
-        const stateColor = m.comparison_state === 'CONFLICT_DETECTED'
-            ? 'bg-rose-50'
-            : (m.comparison_state === 'AUTO_FILLED_FROM_PDF' ? 'bg-emerald-50' : '');
-        const inputDisabled = m.read_only ? 'disabled bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-white';
+    const step1Banner = isUnanalyzed
+        ? `<div class="p-4 bg-indigo-50 border-2 border-indigo-300 rounded-2xl flex items-center justify-between flex-wrap gap-3">
+               <div class="space-y-1">
+                   <div class="font-black text-sm text-indigo-900">گام ۱: این رزومه آماده ارسال به هوش مصنوعی است</div>
+                   <div class="text-xs text-indigo-800">هیچ رزومه‌ای بدون تایید شما تحلیل نمی‌شود. برای دریافت لیست اصلاحات پیشنهادی همراه با رفرنس و دلیل، روی دکمه روبرو کلیک کنید.</div>
+               </div>
+               <button onclick="analyzeCurrentCv()" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black rounded-xl shadow">🤖 ارسال این رزومه برای تحلیل هوش مصنوعی</button>
+           </div>`
+        : '';
 
+    const approvedCount = Object.values(gActionPlanState).filter(x => x.approved && !x.read_only).length;
+
+    const actionCardsHtml = actionPlan.map(act => {
+        const st = gActionPlanState[act.action_id] || { approved: false, editedValue: act.proposed_value ?? '' };
+        const borderCls = act.read_only
+            ? 'border-slate-200 bg-slate-50'
+            : (st.approved ? 'border-emerald-300 bg-emerald-50/40' : 'border-slate-200 bg-white opacity-85');
+
+        const currDisplay = act.kind === 'biography' ? stripHtmlForEditor(act.current_value) : (act.current_value || '—');
+        let editorHtml = '';
+        if (act.read_only) {
+            editorHtml = `<div class="text-xs text-slate-700 bg-slate-100 p-2.5 rounded-lg">${escapeHtml(act.proposed_value || '—')}</div>`;
+        } else if (act.kind === 'status_change') {
+            editorHtml = `
+                <select onchange="updateActionEditedValue('${escapeHtml(act.action_id)}', this.value)"
+                        class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white">
+                    ${_statusOptionsHtml(st.editedValue)}
+                </select>`;
+        } else if (act.kind === 'biography') {
+            editorHtml = `
+                <textarea rows="10" oninput="updateActionEditedValue('${escapeHtml(act.action_id)}', this.value)"
+                          class="w-full min-h-[220px] resize-y p-3 text-xs leading-7 border border-slate-300 rounded-xl bg-white">${escapeHtml(st.editedValue)}</textarea>`;
+        } else if (act.kind.startsWith('new_')) {
+            editorHtml = `
+                <textarea rows="7" oninput="updateActionEditedValue('${escapeHtml(act.action_id)}', this.value)"
+                          class="w-full min-h-[150px] resize-y p-2.5 mono text-[11px] leading-6 border border-slate-300 rounded-xl bg-white">${escapeHtml(st.editedValue)}</textarea>`;
+        } else {
+            editorHtml = `
+                <input type="text" value="${escapeHtml(st.editedValue)}"
+                       oninput="updateActionEditedValue('${escapeHtml(act.action_id)}', this.value)"
+                       class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white">`;
+        }
+
+        const decisionBtns = act.read_only
+            ? '<span class="badge bg-slate-200 text-slate-700">🔒 اقدام دستی در پنل سایت</span>'
+            : `<div class="flex items-center gap-1.5">
+                   <button onclick="toggleActionApproval('${escapeHtml(act.action_id)}', true)"
+                           class="px-2.5 py-1 rounded-lg text-[11px] font-bold border ${st.approved ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-emerald-50'}">✅ تایید</button>
+                   <button onclick="toggleActionApproval('${escapeHtml(act.action_id)}', false)"
+                           class="px-2.5 py-1 rounded-lg text-[11px] font-bold border ${!st.approved ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-rose-50'}">❌ رد</button>
+                   <button onclick="toggleFeedbackBox('${escapeHtml(act.action_id)}')"
+                           class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-100 hover:bg-amber-200 text-amber-900">💡 نکته یادگیری AI</button>
+               </div>`;
+
+        const isTall = act.kind === 'biography' || act.kind.startsWith('new_');
         return `
-            <tr class="border-b border-slate-100 ${stateColor}">
-                <td class="p-2 font-bold text-slate-700">
-                    ${escapeHtml(m.field_label_fa)}
-                    ${m.read_only ? '<span class="badge bg-slate-200 text-slate-700 mr-1">فقط خواندنی</span>' : ''}
-                </td>
-                <td class="p-2 text-slate-600">${escapeHtml(m.site_original_value ?? '—')}</td>
-                <td class="p-2 text-slate-800">${escapeHtml(m.pdf_extracted_value ?? '—')}</td>
-                <td class="p-2 mono font-bold ${confClass}">${confPct}%</td>
-                <td class="p-2 text-[11px] text-slate-500 max-w-xs truncate" title="${escapeHtml(m.pdf_evidence_quote)}">${escapeHtml(m.pdf_evidence_quote || '—')}</td>
-                <td class="p-2">
-                    <input type="text" data-diff-key="${escapeHtml(m.field_key)}"
-                           value="${escapeHtml(m.final_approved_value ?? m.site_original_value ?? '')}"
-                           class="w-full px-2 py-1 text-xs border border-slate-300 rounded ${inputDisabled}"
-                           ${m.read_only ? 'disabled' : ''}>
-                </td>
-            </tr>
+            <div class="border rounded-xl p-3.5 space-y-2.5 transition ${borderCls}">
+                <div class="flex items-start justify-between flex-wrap gap-2">
+                    <div class="space-y-1">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="font-bold text-xs text-slate-900">${escapeHtml(act.title_fa)}</span>
+                            <span class="badge bg-indigo-100 text-indigo-800 mono">${escapeHtml(act.policy_id || 'AI')}</span>
+                            ${act.ai_hands_off ? '<span class="badge bg-amber-100 text-amber-900">بدون دخالت AI (ویرایش دستی آزاد)</span>' : ''}
+                            ${act.confidence ? `<span class="badge bg-slate-100 text-slate-600 mono">اطمینان ${Math.round(act.confidence * 100)}%</span>` : ''}
+                        </div>
+                        <div class="text-[11px] text-slate-600">
+                            <strong class="text-slate-700">رفرنس و دلیل (چرا؟):</strong> ${escapeHtml(act.reference_fa || '—')}
+                        </div>
+                    </div>
+                    ${decisionBtns}
+                </div>
+                <div class="grid grid-cols-1 ${isTall ? 'xl:grid-cols-5' : 'md:grid-cols-2'} gap-3 pt-1">
+                    <div class="${isTall ? 'xl:col-span-2' : ''}">
+                        <div class="text-[10px] font-bold text-slate-500 mb-1">مقدار فعلی روی سایت:</div>
+                        <div class="p-2.5 bg-slate-100 border border-slate-200 rounded-xl text-xs leading-6 text-slate-700 whitespace-pre-wrap ${isTall ? 'min-h-[120px] max-h-64' : 'max-h-28'} overflow-y-auto">${escapeHtml(currDisplay || '—')}</div>
+                    </div>
+                    <div class="${isTall ? 'xl:col-span-3' : ''}">
+                        <div class="text-[10px] font-bold text-slate-500 mb-1">مقدار پیشنهادی / قابل ویرایش دستی توسط شما:</div>
+                        ${editorHtml}
+                    </div>
+                </div>
+                <div id="fb-box-${escapeHtml(act.action_id)}" class="hidden pt-2 border-t border-amber-200 space-y-1.5">
+                    <div class="text-[11px] font-bold text-amber-900">ثبت بازخورد یادگیری (خودکار به قانون فعال Policy RAG تبدیل می‌شود تا AI دیگر این خطا را تکرار نکند):</div>
+                    <div class="flex gap-2">
+                        <input id="fb-input-${escapeHtml(act.action_id)}" type="text"
+                               placeholder="مثلاً: برای مهندس برق قدرت، گرایش قدرت را حذف نکن..."
+                               class="flex-1 px-2.5 py-1.5 text-xs border border-amber-300 rounded-lg bg-white">
+                        <button onclick="submitActionFeedback('${escapeHtml(act.action_id)}', '${escapeHtml(act.field_key)}', '${escapeHtml(act.title_fa)}')"
+                                class="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg">ذخیره و آموزش به AI</button>
+                    </div>
+                </div>
+            </div>
         `;
     }).join('');
 
@@ -658,6 +964,167 @@ function renderCvDetail(detail) {
             <span class="mono text-[10px] font-bold">${escapeHtml(c.policy_id || c.code)}</span>
         </div>`;
     }).join('');
+
+    const auditHtml = auditLogs.map(l => `
+        <div class="p-2 border border-slate-200 rounded-lg text-[11px] flex items-center justify-between gap-2">
+            <div class="min-w-0 truncate">
+                <span class="mono font-bold text-slate-800">${escapeHtml(l.action_type)}</span>
+                <span class="text-slate-500 mr-2">${escapeHtml(typeof l.details === 'object' ? JSON.stringify(l.details) : (l.details || ''))}</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <span class="badge ${l.status === 'SUCCESS' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${escapeHtml(l.status)}</span>
+                <span class="mono text-[10px] text-slate-400">${escapeHtml((l.created_at || '').slice(0, 19))}</span>
+            </div>
+        </div>
+    `).join('');
+
+    const receiptHtml = (gLastExecutionReceipt && String(gLastExecutionReceipt.cv_id) === String(s.cv_id))
+        ? `<div class="p-3 bg-emerald-50 border border-emerald-300 rounded-xl text-xs space-y-1">
+               <div class="font-bold text-emerald-900">📋 گزارش آخرین اجرای ثبت‌شده (${escapeHtml(gLastExecutionReceipt.mode || 'DONE')})</div>
+               <pre class="bg-white border border-emerald-200 rounded-lg p-2 text-[11px] mono overflow-x-auto whitespace-pre-wrap">${escapeHtml(JSON.stringify(gLastExecutionReceipt.result, null, 2))}</pre>
+           </div>`
+        : '';
+
+    const existingExpsHtml = (canonical.work_experiences || []).map(e =>
+        `<li class="p-2 bg-slate-50 rounded-lg border border-slate-200">${escapeHtml(e.title || e.job_title || '—')} <span class="text-slate-500">(${escapeHtml(e.start_date || e.start_year || '')} تا ${escapeHtml(e.end_date || e.end_year || 'اکنون')})</span></li>`
+    ).join('') || '<li class="text-slate-400">سابقه‌ای ثبت نشده است.</li>';
+
+    const existingEdusHtml = (canonical.educations || []).map(e =>
+        `<li class="p-2 bg-slate-50 rounded-lg border border-slate-200">${escapeHtml(e.title || e.degree || '—')} — ${escapeHtml(e.university || e.university_title || '')}</li>`
+    ).join('') || '<li class="text-slate-400">مدرکی ثبت نشده است.</li>';
+
+    const existingCoursesHtml = (canonical.course_documents || []).map(c =>
+        `<li class="p-2 bg-slate-50 rounded-lg border border-slate-200">${escapeHtml(c.title || '—')} <span class="text-slate-500">(${escapeHtml(c.organization || '')} ${escapeHtml(c.issue_year || '')})</span></li>`
+    ).join('') || '<li class="text-slate-400">دوره‌ای ثبت نشده است.</li>';
+
+    const aiTabBody = `
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+                <div>
+                    <h3 class="font-black text-sm text-slate-900">گام ۲: لیست اقدامات و اصلاحات پیشنهادی هوش مصنوعی (تایید دونه‌دونه با رفرنس)</h3>
+                    <p class="text-[11px] text-slate-500 mt-0.5">هر مورد را جداگانه تایید/رد یا دستی ویرایش کنید؛ برای آموزش خطا به سیستم، روی «💡 نکته یادگیری AI» کلیک کنید.</p>
+                </div>
+                <button id="btnExecuteApprovedPlan" onclick="executeApprovedActionPlan()"
+                        class="px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white text-xs font-black rounded-xl shadow">
+                    🚀 تایید نهایی و اجرای ${approvedCount} اقدام انتخاب‌شده روی سایت
+                </button>
+            </div>
+            <div class="space-y-3">
+                ${actionCardsHtml || '<div class="p-6 text-center text-xs text-slate-400">هنوز اقدامی تولید نشده است. روی «🤖 ارسال به هوش مصنوعی» کلیک کنید یا وارد تب «ویرایش کامل فرم رزومه» شوید.</div>'}
+            </div>
+            ${receiptHtml}
+        </div>
+    `;
+
+    const manualTabBody = `
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 space-y-5 text-xs">
+            <div class="flex items-center justify-between flex-wrap gap-2 border-b border-slate-200 pb-3">
+                <div>
+                    <h3 class="font-black text-sm text-slate-900">📝 ویرایش کامل فرم رزومه (تمام امکانات پنل سایت در همین‌جا)</h3>
+                    <p class="text-[11px] text-slate-500 mt-0.5">هر فیلدی را مستقیم تغییر دهید (از جمله عنوان شغلی دوم، نام انگلیسی، درباره من، وضعیت و افزودن سابقه/مدرک/دوره) و روی سایت اعمال کنید.</p>
+                </div>
+                <button onclick="saveFullManualForm()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl shadow">
+                    💾 ذخیره و اعمال تغییرات دستی روی سایت
+                </button>
+            </div>
+
+            <!-- Section 1: Identity & Contact -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">نام (firstName)</label>
+                    <input id="mfFirstName" type="text" value="${escapeHtml(ident.first_name || '')}" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">نام خانوادگی (lastName)</label>
+                    <input id="mfLastName" type="text" value="${escapeHtml(ident.last_name || '')}" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">نام انگلیسی (englishName)</label>
+                    <input id="mfEnglishName" type="text" value="${escapeHtml(ident.english_name || '')}" class="w-full px-3 py-2 border border-slate-300 rounded-lg mono">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">کد ملی (nationalCode)</label>
+                    <input id="mfNationalCode" type="text" value="${escapeHtml(ident.national_code || '')}" class="w-full px-3 py-2 border border-slate-300 rounded-lg mono">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">شماره موبایل (mobile)</label>
+                    <input id="mfMobile" type="text" value="${escapeHtml(contact.mobile || '')}" class="w-full px-3 py-2 border border-slate-300 rounded-lg mono">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">ایمیل (email)</label>
+                    <input id="mfEmail" type="text" value="${escapeHtml(contact.email || '')}" class="w-full px-3 py-2 border border-slate-300 rounded-lg mono">
+                </div>
+            </div>
+
+            <!-- Section 2: Occupations (1st & 2nd Editable!) + Experience Years + Status -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-3 pt-2 border-t border-slate-100">
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">عنوان شغلی اول (occupationTitle)</label>
+                    <input id="mfOcc1" type="text" value="${escapeHtml(career.occupation_title || '')}" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-teal-800 mb-1">عنوان شغلی دوم (قابل ویرایش دستی)</label>
+                    <input id="mfOcc2" type="text" value="${escapeHtml(career.second_occupation_title || '')}" placeholder="مثلاً مهندس ابزار دقیق" class="w-full px-3 py-2 border border-teal-400 rounded-lg">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">مجموع سابقه کار (سال)</label>
+                    <input id="mfExpYears" type="number" min="0" max="60" value="${escapeHtml(career.sum_of_experience_year ?? 0)}" class="w-full px-3 py-2 border border-slate-300 rounded-lg mono">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">وضعیت رزومه روی سایت</label>
+                    <select id="mfSiteStatus" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
+                        ${_statusOptionsHtml(s.site_status)}
+                    </select>
+                </div>
+            </div>
+
+            <!-- Section 3: Large Clean Biography Editor -->
+            <div class="pt-2 border-t border-slate-100">
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">درباره من (متن تمیز بدون تگ HTML — هنگام ذخیره خودکار استاندارد می‌شود)</label>
+                <textarea id="mfBio" rows="9" class="w-full min-h-[210px] resize-y p-3 text-xs leading-7 border border-slate-300 rounded-xl">${escapeHtml(stripHtmlForEditor(detail.biography_draft_html || descs.job_seeker_description_html || ''))}</textarea>
+            </div>
+
+            <!-- Section 4: Existing Records + Quick Add Forms (Experience / Education / Course) -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 pt-2 border-t border-slate-100">
+                <div class="space-y-2">
+                    <div class="font-bold text-slate-800">سوابق شغلی فعلی + افزودن سابقه جدید</div>
+                    <ul class="space-y-1 max-h-32 overflow-y-auto">${existingExpsHtml}</ul>
+                    <div class="p-2.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
+                        <input id="addExpTitle" type="text" placeholder="عنوان شغل و شرکت جدید..." class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white">
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <input id="addExpStart" type="number" placeholder="سال شروع (مثلاً ۱۳۹۹)" class="px-2 py-1.5 border border-slate-300 rounded-lg bg-white mono">
+                            <input id="addExpEnd" type="number" placeholder="سال پایان (خالی=اکنون)" class="px-2 py-1.5 border border-slate-300 rounded-lg bg-white mono">
+                        </div>
+                        <input id="addExpDesc" type="text" placeholder="شرح کوتاه وظایف..." class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white">
+                    </div>
+                </div>
+
+                <div class="space-y-2">
+                    <div class="font-bold text-slate-800">تحصیلات فعلی + افزودن مدرک جدید</div>
+                    <ul class="space-y-1 max-h-32 overflow-y-auto">${existingEdusHtml}</ul>
+                    <div class="p-2.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
+                        <input id="addEduLevel" type="text" placeholder="مقطع (مثلاً کارشناسی ارشد)" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white">
+                        <input id="addEduMajor" type="text" placeholder="رشته (مثلاً مهندسی برق)" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white">
+                        <input id="addEduUni" type="text" placeholder="نام دانشگاه..." class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white">
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <input id="addEduStart" type="number" placeholder="شروع (۱۳۹۶)" class="px-2 py-1.5 border border-slate-300 rounded-lg bg-white mono">
+                            <input id="addEduEnd" type="number" placeholder="پایان (۱۳۹۸)" class="px-2 py-1.5 border border-slate-300 rounded-lg bg-white mono">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-2">
+                    <div class="font-bold text-slate-800">دوره‌های فعلی + افزودن دوره جدید</div>
+                    <ul class="space-y-1 max-h-32 overflow-y-auto">${existingCoursesHtml}</ul>
+                    <div class="p-2.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
+                        <input id="addCourseTitle" type="text" placeholder="عنوان دوره (مثلاً HSE-MS)" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white">
+                        <input id="addCourseOrg" type="text" placeholder="سازمان برگزارکننده..." class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white">
+                        <input id="addCourseYear" type="text" placeholder="سال اخذ (مثلاً ۱۴۰۰)" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white mono">
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
 
     const pane = document.getElementById('cvDetailPane');
     pane.innerHTML = `
@@ -672,54 +1139,44 @@ function renderCvDetail(detail) {
                     </div>
                     <div class="flex items-center gap-2 flex-wrap mt-2">
                         <span class="badge bg-teal-100 text-teal-800">عنوان اول: ${escapeHtml(s.occupation_title || '—')}</span>
-                        ${secondOccHtml}
+                        ${secondOccBadge}
                         ${photoHtml}
                     </div>
                 </div>
                 <div class="flex items-center gap-2 flex-wrap">
-                    <button onclick="analyzeCurrentCv()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg">تحلیل مجدد AI</button>
+                    <button onclick="analyzeCurrentCv()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg">${isUnanalyzed ? '🤖 ارسال به هوش مصنوعی' : '🔄 تحلیل مجدد AI'}</button>
                     <button onclick="openPdfPreview('${escapeHtml(s.cv_id)}')" class="px-3 py-1.5 bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold rounded-lg">مشاهده PDF</button>
-                    <button onclick="operatorApproveCurrentCv()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg">۱. تایید HITL اپراتور</button>
-                    <button onclick="injectCurrentCv()" class="px-3 py-1.5 bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold rounded-lg">۲. ارسال به سایت (Write-Back)</button>
+                    <a href="https://iranoiljob.com/admin/job-management/cv/${encodeURIComponent(s.cv_id)}" target="_blank" rel="noopener"
+                       class="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg">🔗 باز کردن در سایت</a>
                 </div>
             </div>
             ${oilTagHtml}
-        </div>
+            ${step1Banner}
 
-        <!-- Diff Preview Table -->
-        <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2">
-            <h3 class="font-bold text-xs text-slate-800">پیش‌نمایش تطبیق و Diff (تایید اجباری HITL پیش از نوشتن زنده)</h3>
-            <div class="overflow-x-auto">
-                <table class="w-full text-right text-xs border-collapse">
-                    <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
-                        <tr>
-                            <th class="p-2">فیلد</th>
-                            <th class="p-2">مقدار فعلی سایت</th>
-                            <th class="p-2">استخراج PDF</th>
-                            <th class="p-2">اطمینان</th>
-                            <th class="p-2">شاهد متنی</th>
-                            <th class="p-2">مقدار نهایی تاییدشده</th>
-                        </tr>
-                    </thead>
-                    <tbody>${diffRows || '<tr><td colspan="6" class="p-4 text-center text-slate-400">نگاشتی ثبت نشده است.</td></tr>'}</tbody>
-                </table>
+            <!-- Sub-tab Switcher: AI Plan vs Full Manual Editor -->
+            <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
+                <button onclick="switchCvSubTab('ai')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold ${gCvSubTab === 'ai' ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">🤖 پیشنهادهای هوشمند AI (تایید دونه‌دونه)</button>
+                <button onclick="switchCvSubTab('manual')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold ${gCvSubTab === 'manual' ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">📝 ویرایش کامل فرم رزومه (مطابق پنل سایت)</button>
             </div>
         </div>
 
-        <!-- Zero-Hallucination Bio Editor + Rules Report -->
+        ${gCvSubTab === 'ai' ? aiTabBody : manualTabBody}
+
+        <!-- Rules Report & Per-CV Audit Log -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2">
-                <h3 class="font-bold text-xs text-slate-800">پیش‌نویس بخش «درباره من» (Zero-Hallucination Bio)</h3>
-                <textarea id="bioDraftInput" rows="5" class="w-full p-2.5 text-xs border border-slate-300 rounded-xl">${escapeHtml(detail.biography_draft_html || '')}</textarea>
-                ${san.was_modified ? `<div class="text-[11px] text-amber-700 bg-amber-50 p-2 rounded-lg">پاکسازی POL-GLB-03 روی ${san.changes?.length || 0} فیلد اعمال شده است.</div>` : ''}
-            </div>
-            <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2">
                 <div class="flex items-center justify-between">
-                    <h3 class="font-bold text-xs text-slate-800">گزارش ارزیابی قوانین نسخه ۲.۱</h3>
+                    <h3 class="font-bold text-xs text-slate-800">گزارش ارزیابی قوانین نسخه ۲.۳</h3>
                     <span class="mono text-[10px] text-slate-500">تعداد رفت‌وبرگشت: ${escapeHtml(rules.bounce_count ?? 0)}</span>
                 </div>
                 <div class="text-xs text-slate-700 bg-slate-50 p-2 rounded-lg">${escapeHtml(rules.suggested_operator_note || 'هنوز ارزیابی نشده است.')}</div>
                 <div class="space-y-1.5 max-h-48 overflow-y-auto">${checksHtml}</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2">
+                <h3 class="font-bold text-xs text-slate-800">گزارش و لاگ ممیزی این رزومه (Audit Trail)</h3>
+                <div class="space-y-1.5 max-h-56 overflow-y-auto">
+                    ${auditHtml || '<div class="text-xs text-slate-400">هنوز عملیاتی برای این رزومه ثبت نشده است.</div>'}
+                </div>
             </div>
         </div>
     `;
@@ -727,13 +1184,16 @@ function renderCvDetail(detail) {
 
 async function analyzeCurrentCv() {
     if (!gSelectedCvId) return;
+    setActivityState(`🤖 هوش مصنوعی در حال تحلیل رزومه #${gSelectedCvId} و خواندن PDF است... لطفاً صبر کنید.`, 'در حال استخراج پیشنهادها همراه با رفرنس قانونی...', true);
     try {
-        showToast(`در حال اجرای پایپلاین نسخه ۲.۱ برای رزومه #${gSelectedCvId}...`);
+        showToast(`در حال ارسال رزومه #${gSelectedCvId} به هوش مصنوعی...`);
         await apiFetch(`/api/cvs/${encodeURIComponent(gSelectedCvId)}/analyze`, { method: 'POST' });
-        showToast('تحلیل هوش مصنوعی و قوانین با موفقیت انجام شد.');
+        showToast('تحلیل هوش مصنوعی انجام شد؛ لیست اقدامات پیشنهادی آماده تایید دونه‌دونه است.');
+        gCvSubTab = 'ai';
         await loadCvList();
         await selectCv(gSelectedCvId);
     } catch (err) {
+        setActivityState(`❌ خطا در تحلیل رزومه #${gSelectedCvId}`, err.message, false);
         showToast(`خطا در تحلیل: ${err.message}`, true);
     }
 }
@@ -752,44 +1212,195 @@ async function openPdfPreview(cvId) {
     }
 }
 
-async function operatorApproveCurrentCv() {
+async function executeApprovedActionPlan() {
     if (!gSelectedCvId) return;
     const approvedFields = {};
-    document.querySelectorAll('input[data-diff-key]:not(:disabled)').forEach(inp => {
-        approvedFields[inp.dataset.diffKey] = inp.value;
-    });
-    const bioHtml = document.getElementById('bioDraftInput')?.value || null;
+    let biographyHtml = null;
+    let targetSiteStatus = null;
+
+    for (const [actId, st] of Object.entries(gActionPlanState)) {
+        if (!st.approved || st.read_only) continue;
+        if (st.kind === 'biography') {
+            biographyHtml = st.editedValue;
+        } else if (st.kind === 'status_change') {
+            const parsed = parseInt(st.editedValue, 10);
+            if (!isNaN(parsed)) targetSiteStatus = parsed;
+        } else if (st.kind.startsWith('new_')) {
+            try {
+                approvedFields[st.field_key] = JSON.parse(st.editedValue);
+            } catch (e) {
+                showToast(`فرمت JSON در بخش «${st.title_fa}» نامعتبر است.`, true);
+                return;
+            }
+        } else if (st.kind === 'field') {
+            approvedFields[st.field_key] = st.editedValue;
+        }
+    }
+
+    if (!Object.keys(approvedFields).length && !biographyHtml && targetSiteStatus === null) {
+        showToast('حداقل یک اقدام را تایید کنید.', true);
+        return;
+    }
+
+    setActivityState(`🚀 در حال ثبت اسنپ‌شات ۹۰ روزه و اجرای اقدامات تاییدشده روی رزومه #${gSelectedCvId}...`, 'لطفاً تا تکمیل ارتباط با سرور سایت صبر کنید.', true);
     try {
         await apiFetch(`/api/cvs/${encodeURIComponent(gSelectedCvId)}/operator-approve`, {
             method: 'POST',
             body: JSON.stringify({
                 approved_fields: approvedFields,
-                biography_html: bioHtml,
-                target_site_status: gSelectedDetail?.rules_report?.suggested_site_status || null,
+                biography_html: biographyHtml,
+                target_site_status: targetSiteStatus,
+                operator_note: 'تایید دونه‌دونه اقدامات در کارتابل نسخه ۲.۳',
             }),
         });
-        showToast('تایید صریح اپراتور (HITL) ثبت شد. اکنون امکان ارسال به سایت وجود دارد.');
+        const injectRes = await apiFetch(`/api/cvs/${encodeURIComponent(gSelectedCvId)}/inject`, {
+            method: 'POST',
+            body: JSON.stringify({ change_status_to: targetSiteStatus }),
+        });
+        gLastExecutionReceipt = {
+            cv_id: gSelectedCvId,
+            mode: injectRes.dry_run ? 'DRY_RUN (امن)' : 'LIVE_WRITE (اعمال زنده روی سایت)',
+            result: injectRes,
+        };
+        setActivityState(`✅ عملیات روی رزومه #${gSelectedCvId} تکمیل و در لاگ ثبت شد.`, 'گام بعدی: رزومه بعدی را از ستون راست انتخاب کنید.', false);
+        showToast(injectRes.dry_run
+            ? 'اقدامات تاییدشده در حالت امن Dry-Run شبیه‌سازی و در لاگ ثبت شدند.'
+            : 'تمام اقدامات تاییدشده با موفقیت روی سایت اعمال و در لاگ ثبت شدند.');
+        await loadSystemStatus();
         await loadCvList();
         await selectCv(gSelectedCvId);
     } catch (err) {
-        showToast(`خطا در ثبت تایید HITL: ${err.message}`, true);
+        setActivityState(`⚠️ مسدودسازی یا خطا روی رزومه #${gSelectedCvId}`, err.message, false);
+        showToast(`خطا یا مسدودسازی در اجرا: ${err.message}`, true);
     }
 }
 
-async function injectCurrentCv() {
-    if (!gSelectedCvId) return;
+async function saveFullManualForm() {
+    if (!gSelectedCvId || !gSelectedDetail) return;
+    const approvedFields = {
+        firstName: (document.getElementById('mfFirstName')?.value || '').trim(),
+        lastName: (document.getElementById('mfLastName')?.value || '').trim(),
+        englishName: (document.getElementById('mfEnglishName')?.value || '').trim(),
+        nationalCode: (document.getElementById('mfNationalCode')?.value || '').trim(),
+        mobile: (document.getElementById('mfMobile')?.value || '').trim(),
+        email: (document.getElementById('mfEmail')?.value || '').trim(),
+        occupationTitle: (document.getElementById('mfOcc1')?.value || '').trim(),
+        secondOccupationTitle: (document.getElementById('mfOcc2')?.value || '').trim(),
+        sumOfExperienceYear: parseInt(document.getElementById('mfExpYears')?.value || '0', 10) || 0,
+    };
+
+    const addExpTitle = (document.getElementById('addExpTitle')?.value || '').trim();
+    if (addExpTitle) {
+        const sy = parseInt(document.getElementById('addExpStart')?.value || '', 10) || null;
+        const ey = parseInt(document.getElementById('addExpEnd')?.value || '', 10) || null;
+        approvedFields.new_job_experiences = [{
+            title: addExpTitle,
+            startYear: sy,
+            endYear: ey,
+            isWorking: !ey,
+            description: (document.getElementById('addExpDesc')?.value || '').trim(),
+        }];
+    }
+
+    const addEduMajor = (document.getElementById('addEduMajor')?.value || '').trim();
+    const addEduLevel = (document.getElementById('addEduLevel')?.value || '').trim();
+    const addEduUni = (document.getElementById('addEduUni')?.value || '').trim();
+    if (addEduMajor || addEduLevel || addEduUni) {
+        approvedFields.new_educational_records = [{
+            title: `${addEduLevel} ${addEduMajor}`.trim(),
+            educationLevel: addEduLevel,
+            majorsrefTitle: addEduMajor,
+            universityRefTitle: addEduUni,
+            startYear: parseInt(document.getElementById('addEduStart')?.value || '', 10) || null,
+            endYear: parseInt(document.getElementById('addEduEnd')?.value || '', 10) || null,
+        }];
+    }
+
+    const addCourseTitle = (document.getElementById('addCourseTitle')?.value || '').trim();
+    if (addCourseTitle) {
+        approvedFields.new_course_documents = [{
+            title: addCourseTitle,
+            organization: (document.getElementById('addCourseOrg')?.value || '').trim(),
+            issueYear: (document.getElementById('addCourseYear')?.value || '').trim() || null,
+            description: '',
+        }];
+    }
+
+    const bioText = (document.getElementById('mfBio')?.value || '').trim();
+    const targetStatus = parseInt(document.getElementById('mfSiteStatus')?.value || '', 10);
+    const statusChanged = !isNaN(targetStatus) && targetStatus !== gSelectedDetail.summary.site_status ? targetStatus : null;
+
+    setActivityState(`💾 در حال ذخیره تغییرات دستی روی رزومه #${gSelectedCvId}...`, 'در حال ثبت اسنپ‌شات ۹۰ روزه و ارسال به سایت...', true);
     try {
-        const res = await apiFetch(`/api/cvs/${encodeURIComponent(gSelectedCvId)}/inject`, {
+        await apiFetch(`/api/cvs/${encodeURIComponent(gSelectedCvId)}/operator-approve`, {
             method: 'POST',
             body: JSON.stringify({
-                change_status_to: gSelectedDetail?.rules_report?.suggested_site_status || null,
+                approved_fields: approvedFields,
+                biography_html: bioText || null,
+                target_site_status: statusChanged,
+                operator_note: 'ویرایش کامل دستی توسط اپراتور در فرم نسخه ۲.۳',
             }),
         });
-        showToast(res.dry_run ? 'عملیات در حالت امن Dry-Run شبیه‌سازی شد.' : 'تغییرات با موفقیت روی سایت ثبت شد.');
+        const injectRes = await apiFetch(`/api/cvs/${encodeURIComponent(gSelectedCvId)}/inject`, {
+            method: 'POST',
+            body: JSON.stringify({ change_status_to: statusChanged }),
+        });
+        gLastExecutionReceipt = {
+            cv_id: gSelectedCvId,
+            mode: injectRes.dry_run ? 'DRY_RUN (امن)' : 'LIVE_WRITE (ویرایش دستی زنده)',
+            result: injectRes,
+        };
+        setActivityState(`✅ ویرایش دستی رزومه #${gSelectedCvId} با موفقیت ثبت شد.`, 'گام بعدی: رزومه بعدی را انتخاب کنید.', false);
+        showToast(injectRes.dry_run ? 'ویرایش دستی در حالت امن Dry-Run شبیه‌سازی شد.' : 'تغییرات دستی با موفقیت روی سایت ذخیره شدند.');
         await loadSystemStatus();
+        await loadCvList();
         await selectCv(gSelectedCvId);
     } catch (err) {
-        showToast(`مسدودسازی یا خطا در ارسال: ${err.message}`, true);
+        setActivityState(`❌ خطا در ذخیره ویرایش دستی #${gSelectedCvId}`, err.message, false);
+        showToast(`خطا در ذخیره دستی: ${err.message}`, true);
+    }
+}
+
+function fillApiPreset(kind) {
+    const prov = document.getElementById('cfgLlmProvider');
+    const ep = document.getElementById('cfgAiEndpoint');
+    const mdl = document.getElementById('cfgAiModelName');
+    if (kind === 'openrouter') {
+        prov.value = 'openai_api';
+        ep.value = 'https://openrouter.ai/api/v1';
+        mdl.value = 'google/gemini-2.5-flash';
+    } else if (kind === 'openai') {
+        prov.value = 'openai_api';
+        ep.value = 'https://api.openai.com/v1';
+        mdl.value = 'gpt-4o-mini';
+    } else if (kind === 'gemini') {
+        prov.value = 'openai_api';
+        ep.value = 'https://generativelanguage.googleapis.com/v1beta/openai';
+        mdl.value = 'gemini-2.5-flash';
+    } else if (kind === 'local') {
+        prov.value = 'local';
+        ep.value = 'http://127.0.0.1:1234/v1';
+        mdl.value = 'qwen2.5-vl-7b-instruct';
+    }
+}
+
+async function saveApiModelConfig() {
+    const payload = {
+        llm_provider: document.getElementById('cfgLlmProvider')?.value,
+        ai_endpoint: (document.getElementById('cfgAiEndpoint')?.value || '').trim(),
+        ai_model_name: (document.getElementById('cfgAiModelName')?.value || '').trim(),
+        ai_use_vision: !!document.getElementById('cfgAiUseVision')?.checked,
+        ai_timeout_seconds: parseInt(document.getElementById('cfgAiTimeout')?.value || '600', 10) || 600,
+    };
+    const keyVal = (document.getElementById('cfgAiApiKey')?.value || '').trim();
+    if (keyVal) payload.ai_api_key = keyVal;
+    try {
+        await apiFetch('/api/config', { method: 'POST', body: JSON.stringify(payload) });
+        showToast('تنظیمات اتصال API و مدل ذخیره شد. اکنون می‌توانید «تست پاسخ مدل» را بزنید.');
+        await loadSystemStatus();
+        await loadAiModels();
+    } catch (err) {
+        showToast(`خطا در ذخیره تنظیمات API: ${err.message}`, true);
     }
 }
 
@@ -1177,7 +1788,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     const savedTheme = localStorage.getItem('ioj_theme');
     applyDarkMode(savedTheme === 'dark');
     await loadSystemStatus();
-    loadPortalStats();
+    await loadPortalStats();
+    if (gStatus?.live_sync_on_startup) {
+        try {
+            showToast('در حال دریافت خودکار رزومه‌های بررسی‌نشده جدید از پرتال...');
+            await apiFetch('/api/sync/unreviewed?limit=25&status=AUTO', { method: 'POST' });
+            await loadSystemStatus();
+            await loadPortalStats();
+        } catch (err) {
+            console.warn('Startup auto-sync warning:', err);
+        }
+    }
+    const bySt = gStatus?.counts?.by_site_status || {};
+    document.getElementById('filterSiteStatus').value = (bySt['60'] || 0) > 0 ? '60' : '';
     await loadCvList();
     setInterval(loadSystemStatus, 15000);
 });

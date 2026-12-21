@@ -168,10 +168,22 @@ def build_write_payloads_from_state(
             occ_id = resolved_occ["id"]
             occ_title = resolved_occ["title"]
 
-    # Occupation 2 (STRICT NON-DESTRUCTIVE PASS-THROUGH in Production 1)
-    second_occ_id = canonical.career.second_occupation_id
+    # Occupation 2 (AI stays hands-off; manual operator edit allowed with automatic Lookup resolution)
+    second_occ_id = ov.get("secondOccupationId", canonical.career.second_occupation_id)
     second_occ_title = canonical.career.second_occupation_title
-    second_pos_id = canonical.career.second_job_position_type_ref_id
+    if "secondOccupationTitle" in ov:
+        raw_occ2 = str(ov.get("secondOccupationTitle") or "").strip()
+        if not raw_occ2:
+            second_occ_id = None
+            second_occ_title = None
+        else:
+            second_occ_title = raw_occ2
+            if ov.get("secondOccupationId") is None:
+                resolved_occ2 = lookups.resolve_occupation(raw_occ2)
+                if resolved_occ2:
+                    second_occ_id = resolved_occ2["id"]
+                    second_occ_title = resolved_occ2["title"]
+    second_pos_id = ov.get("secondJobPositionTypeRefId", canonical.career.second_job_position_type_ref_id)
     second_pos_title = canonical.career.second_job_position_type_ref_title
 
     # Location (always from root canonical, or operator override)

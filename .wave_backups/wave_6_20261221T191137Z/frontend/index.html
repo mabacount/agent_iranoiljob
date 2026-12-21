@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IranOilJob CV Copilot v2.1 | دستیار هوشمند بررسی، تکمیل و تایید رزومه</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" />
+    <style>
+        body { font-family: 'Vazirmatn', sans-serif; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .tab-btn { border-bottom: 3px solid transparent; color: #64748b; transition: all 0.15s ease; }
+        .tab-btn.active { border-bottom-color: #0d9488; color: #0f766e; font-weight: 700; background-color: #f0fdfa; }
+        .tab-btn:hover:not(.active) { color: #0f172a; background-color: #f8fafc; }
+        .badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 9999px; font-size: 11px; font-weight: 700; }
+        .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
+        /* Dark Mode Theme Overrides */
+        html.dark body { background-color: #0f172a; color: #e2e8f0; }
+        html.dark header,
+        html.dark nav,
+        html.dark aside,
+        html.dark .bg-white { background-color: #1e293b !important; color: #e2e8f0; }
+        html.dark .bg-slate-50 { background-color: #0f172a !important; }
+        html.dark .bg-slate-100 { background-color: #0f172a !important; }
+        html.dark .border-slate-200,
+        html.dark .border-slate-300,
+        html.dark .border-slate-100 { border-color: #334155 !important; }
+        html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: #334155 !important; }
+        html.dark .text-slate-900,
+        html.dark .text-slate-800 { color: #f1f5f9 !important; }
+        html.dark .text-slate-700,
+        html.dark .text-slate-600 { color: #cbd5e1 !important; }
+        html.dark .text-slate-500,
+        html.dark .text-slate-400 { color: #94a3b8 !important; }
+        html.dark input,
+        html.dark select,
+        html.dark textarea {
+            background-color: #0f172a !important;
+            color: #f1f5f9 !important;
+            border-color: #475569 !important;
+        }
+        html.dark .tab-btn.active {
+            background-color: #134e4a !important;
+            color: #5eead4 !important;
+            border-bottom-color: #14b8a6 !important;
+        }
+        html.dark .tab-btn:hover:not(.active) {
+            background-color: #334155 !important;
+            color: #f8fafc !important;
+        }
+        html.dark .hover\:bg-slate-50:hover { background-color: #334155 !important; }
+        html.dark .bg-teal-50 { background-color: #134e4a !important; }
+        html.dark .bg-amber-50 { background-color: #451a03 !important; color: #fde68a !important; }
+        html.dark .bg-rose-50 { background-color: #4c0519 !important; color: #fecdd3 !important; }
+        html.dark .bg-emerald-50 { background-color: #064e3b !important; color: #a7f3d0 !important; }
+        html.dark ::-webkit-scrollbar-track { background: #1e293b; }
+        html.dark .bg-blue-50 { background-color: #172554 !important; color: #93c5fd !important; }
+        html.dark .bg-purple-50 { background-color: #3b0764 !important; color: #d8b4fe !important; }
+        html.dark .bg-lime-50 { background-color: #1a2e05 !important; color: #bef264 !important; }
+        html.dark .bg-slate-200 { background-color: #334155 !important; color: #e2e8f0 !important; }
+        html.dark ::-webkit-scrollbar-thumb { background: #475569; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 h-screen flex flex-col overflow-hidden">
+
+    <!-- Top Navigation Header -->
+    <header class="bg-white border-b border-slate-200 px-5 py-2.5 flex items-center justify-between shrink-0 shadow-xs z-20">
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 bg-gradient-to-br from-teal-600 to-emerald-700 rounded-xl flex items-center justify-center text-white font-black text-lg shadow-sm">
+                🛢️
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="font-black text-slate-800 text-sm">ایران اویل جاب — ایجنت بررسی و تایید رزومه</h1>
+                    <span class="badge bg-teal-100 text-teal-800">v2.1 Production 1</span>
+                </div>
+                <div id="headerSubInfo" class="text-[11px] text-slate-500">در حال اتصال به سرویس محلی...</div>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+            <span id="badgeSandbox" class="badge bg-amber-100 text-amber-800">SANDBOX: ...</span>
+            <span id="badgeDryRun" class="badge bg-sky-100 text-sky-800">WRITE DRY-RUN: ...</span>
+            <span id="badgePilot" class="badge bg-purple-100 text-purple-800">PILOT: ...</span>
+            <span id="badgeSmsDry" class="badge bg-indigo-100 text-indigo-800">SMS DRY-RUN: ...</span>
+            <button onclick="syncPortalResumes()" class="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-lg shadow-xs transition">
+                همگام‌سازی پرتال
+            </button>
+            <button id="btnQueueToggle" onclick="toggleAiQueue()" class="px-3 py-1.5 bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold rounded-lg transition">
+                توقف صف AI
+            </button>
+            <button id="btnThemeToggle" onclick="toggleDarkMode()" class="px-2.5 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold rounded-lg transition" title="تغییر تم روشن / تاریک">
+                🌙 دارک مود
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Tab Navigation -->
+    <nav class="bg-white border-b border-slate-200 px-5 flex items-center gap-1 shrink-0 text-xs">
+        <button class="tab-btn active px-4 py-2.5" data-tab="workspace" onclick="switchTab('workspace')">
+            کارتابل ممیزی رزومه‌ها <span id="tabCountCvs" class="badge bg-slate-200 text-slate-700 mr-1">0</span>
+        </button>
+        <button class="tab-btn px-4 py-2.5" data-tab="snapshots" onclick="switchTab('snapshots')">
+            اسنپ‌شات ۹۰ روزه و بازیابی
+        </button>
+        <button class="tab-btn px-4 py-2.5" data-tab="policies" onclick="switchTab('policies')">
+            قانون اساسی پویا (Policy RAG) <span id="tabCountPolicies" class="badge bg-teal-100 text-teal-800 mr-1">14</span>
+        </button>
+        <button class="tab-btn px-4 py-2.5" data-tab="manual" onclick="switchTab('manual')">
+            صف اقدام دستی <span id="tabCountManual" class="badge bg-rose-100 text-rose-700 mr-1">0</span>
+        </button>
+        <button class="tab-btn px-4 py-2.5" data-tab="settings" onclick="switchTab('settings')">
+            تنظیمات، پیامک فراز و لاگ‌ها
+        </button>
+    </nav>
+
+    <!-- Toast Notification Banner -->
+    <div id="toastBanner" class="hidden fixed bottom-4 left-4 z-50 max-w-md px-4 py-3 rounded-xl shadow-lg text-xs font-bold text-white bg-slate-900"></div>
+
+    <!-- Live Portal Statistics Strip (7 Official Site Counters) -->
+    <div id="portalStatsBar" class="bg-white border-b border-slate-200 px-5 py-2 shrink-0 flex items-center justify-between gap-2 overflow-x-auto">
+        <div class="flex items-center gap-2 text-xs shrink-0">
+            <span class="font-bold text-slate-600">آمار زنده پرتال:</span>
+            <button onclick="syncPortalWithStatus('ALL')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold flex items-center gap-1.5" title="همگام‌سازی جدیدترین رزومه‌ها">
+                <span>همه</span><span id="pStatAll" class="mono text-teal-700">—</span>
+            </button>
+            <button onclick="syncPortalWithStatus('60')" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 font-bold flex items-center gap-1.5" title="همگام‌سازی بررسی‌نشده (۶۰)">
+                <span>بررسی نشده</span><span id="pStatNotReviewed" class="mono">—</span>
+            </button>
+            <button onclick="syncPortalWithStatus('30')" class="px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-800 font-bold flex items-center gap-1.5" title="همگام‌سازی در انتظار پاسخ کاربر (۳۰)">
+                <span>در انتظار پاسخ کاربر</span><span id="pStatAwaitingUser" class="mono">—</span>
+            </button>
+            <button onclick="syncPortalWithStatus('40')" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold flex items-center gap-1.5" title="همگام‌سازی در انتظار تایید (۴۰)">
+                <span>در انتظار تایید</span><span id="pStatAwaitingConfirm" class="mono">—</span>
+            </button>
+            <button onclick="syncPortalWithStatus('50')" class="px-2.5 py-1 rounded-lg bg-lime-50 hover:bg-lime-100 text-lime-800 font-bold flex items-center gap-1.5" title="همگام‌سازی در انتظار تایید نهایی (۵۰)">
+                <span>در انتظار تایید نهایی</span><span id="pStatAwaitingFinal" class="mono">—</span>
+            </button>
+            <button onclick="syncPortalWithStatus('10')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold flex items-center gap-1.5" title="همگام‌سازی تایید شده (۱۰)">
+                <span>تایید شده</span><span id="pStatApproved" class="mono">—</span>
+            </button>
+            <button onclick="syncPortalWithStatus('20')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-800 font-bold flex items-center gap-1.5" title="همگام‌سازی رد شده (۲۰)">
+                <span>رد شده</span><span id="pStatRejected" class="mono">—</span>
+            </button>
+        </div>
+        <button onclick="loadPortalStats()" class="px-2.5 py-1 bg-slate-200 hover:bg-slate-300 text-slate-700 text-[11px] font-bold rounded-lg shrink-0">
+            🔄 بروزرسانی آمار پرتال
+        </button>
+    </div>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 overflow-hidden flex flex-col">
+
+        <!-- ============================================================== -->
+        <!-- TAB 1: CV AUDIT & HITL WORKSPACE                               -->
+        <!-- ============================================================== -->
+        <section id="tab-workspace" class="flex-1 flex overflow-hidden">
+            <!-- Left Sidebar: Filters & CV List -->
+            <aside class="w-80 bg-white border-l border-slate-200 flex flex-col shrink-0">
+                <div class="p-3 border-b border-slate-200 space-y-2 bg-slate-50">
+                    <input id="cvSearchInput" type="text" placeholder="جستجو بر اساس نام، شناسه یا عنوان شغلی..."
+                           oninput="renderCvList()"
+                           class="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500">
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <select id="filterSiteStatus" onchange="loadCvList()" class="px-2 py-1.5 text-[11px] bg-white border border-slate-300 rounded-lg">
+                            <option value="">همه ۶ وضعیت سایت</option>
+                            <option value="60">۶۰ — بررسی نشده</option>
+                            <option value="30">۳۰ — در انتظار پاسخ کاربر</option>
+                            <option value="40">۴۰ — در انتظار تایید</option>
+                            <option value="50">۵۰ — در انتظار تایید نهایی</option>
+                            <option value="10">۱۰ — تایید شده</option>
+                            <option value="20">۲۰ — رد شده</option>
+                        </select>
+                        <select id="filterSubStatus" onchange="loadCvList()" class="px-2 py-1.5 text-[11px] bg-white border border-slate-300 rounded-lg">
+                            <option value="">همه ۱۹ زیرحالت</option>
+                            <option value="queue_pending_ai">queue_pending_ai</option>
+                            <option value="empty_profile_nudge">empty_profile_nudge</option>
+                            <option value="missing_mandatory_fields">missing_mandatory_fields</option>
+                            <option value="incomplete_history_or_edu">incomplete_history_or_edu</option>
+                            <option value="rig_ladder_incomplete">rig_ladder_incomplete</option>
+                            <option value="hitl_red_flag">hitl_red_flag</option>
+                            <option value="hitl_unreadable_pdf">hitl_unreadable_pdf</option>
+                            <option value="hitl_suggested_reject">hitl_suggested_reject</option>
+                            <option value="rollback_requested">rollback_requested</option>
+                            <option value="ai_major_edit_qa">ai_major_edit_qa</option>
+                            <option value="supervisor_review">supervisor_review</option>
+                            <option value="ai_auto_approved">ai_auto_approved</option>
+                            <option value="ai_enriched_minor">ai_enriched_minor</option>
+                            <option value="ai_enriched_major">ai_enriched_major</option>
+                            <option value="approved_missing_skills">approved_missing_skills</option>
+                            <option value="approved_photo_removed">approved_photo_removed</option>
+                            <option value="hard_reject_confirmed">hard_reject_confirmed</option>
+                            <option value="auto_expired_45d">auto_expired_45d</option>
+                            <option value="non_oil_homonym_reject">non_oil_homonym_reject</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="cvListContainer" class="flex-1 overflow-y-auto divide-y divide-slate-100">
+                    <div class="p-6 text-center text-xs text-slate-400">در حال بارگذاری لیست رزومه‌ها...</div>
+                </div>
+            </aside>
+
+            <!-- Right Detail Pane -->
+            <div id="cvDetailPane" class="flex-1 overflow-y-auto p-5 space-y-4">
+                <div class="bg-white border border-slate-200 rounded-2xl p-10 text-center text-slate-500 text-sm">
+                    یک رزومه را از ستون سمت راست انتخاب کنید تا پیش‌نمایش Diff، گزارش قوانین نسخه ۲.۱ و کنترل‌های HITL نمایش داده شود.
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================== -->
+        <!-- TAB 2: 90-DAY SNAPSHOTS & ROLLBACK                             -->
+        <!-- ============================================================== -->
+        <section id="tab-snapshots" class="hidden flex-1 overflow-y-auto p-5 space-y-4">
+            <div class="bg-white border border-slate-200 rounded-2xl p-4 flex items-center justify-between flex-wrap gap-3">
+                <div>
+                    <h2 class="font-bold text-sm text-slate-800">چرخه نگهداری اسنپ‌شات ۹۰ روزه (pre_edit_snapshot) و تایمر ۴۵ روزه</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">پیش از هر تغییر نوشتنی روی سایت، نسخه خام JSON فیلدها و عکس حذف‌شده ذخیره و تا ۹۰ روز نگهداری می‌شود.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <input id="snapshotCvIdInput" type="text" placeholder="شناسه رزومه (مثلاً 128298)"
+                           class="px-3 py-1.5 text-xs border border-slate-300 rounded-lg w-44">
+                    <button onclick="loadSnapshotsForInput()" class="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-lg">
+                        نمایش اسنپ‌شات‌ها
+                    </button>
+                    <button onclick="runLifecycleOnce()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg">
+                        اجرای یک چرخه نگهداری (۹۰/۴۵ روزه)
+                    </button>
+                </div>
+            </div>
+            <div id="snapshotsContainer" class="bg-white border border-slate-200 rounded-2xl p-4 text-xs text-slate-500">
+                شناسه رزومه را وارد کرده یا رزومه‌ای را در کارتابل انتخاب کنید.
+            </div>
+        </section>
+
+        <!-- ============================================================== -->
+        <!-- TAB 3: POLICY RAG CRUD (14 SEED CARDS + CONFLICT/DIFF PREVIEW) -->
+        <!-- ============================================================== -->
+        <section id="tab-policies" class="hidden flex-1 overflow-hidden flex">
+            <div class="w-1/2 overflow-y-auto p-5 border-l border-slate-200 space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="font-bold text-sm text-slate-800">کارت‌های قانون اساسی پویا (GLOBAL + CONDITIONAL)</h2>
+                    <button onclick="resetPolicyForm()" class="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-lg">
+                        + کارت قانون جدید
+                    </button>
+                </div>
+                <div id="policyCardsList" class="space-y-2.5"></div>
+            </div>
+
+            <div class="w-1/2 overflow-y-auto p-5 bg-white space-y-3">
+                <h3 class="font-bold text-sm text-slate-800">ویرایشگر امن Policy RAG (تشخیص تعارض + پیش‌نمایش Diff)</h3>
+                <div class="grid grid-cols-2 gap-3 text-xs">
+                    <div>
+                        <label class="block text-slate-600 font-bold mb-1">شناسه کارت (Rule ID)</label>
+                        <input id="polRuleId" type="text" placeholder="POL-CND-11" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg mono">
+                    </div>
+                    <div>
+                        <label class="block text-slate-600 font-bold mb-1">لایه (Scope)</label>
+                        <select id="polScope" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg">
+                            <option value="CONDITIONAL">CONDITIONAL</option>
+                            <option value="GLOBAL">GLOBAL</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="text-xs">
+                    <label class="block text-slate-600 font-bold mb-1">عنوان کارت</label>
+                    <input id="polTitle" type="text" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg">
+                </div>
+                <div class="text-xs">
+                    <label class="block text-slate-600 font-bold mb-1">تریگرها (با ویرگول انگلیسی جدا کنید)</label>
+                    <input id="polTriggers" type="text" placeholder="is_oil_tag, cross_industry, epc" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg mono">
+                </div>
+                <div class="text-xs">
+                    <label class="block text-slate-600 font-bold mb-1">متن قانون (Rule Text)</label>
+                    <textarea id="polRuleText" rows="5" class="w-full px-3 py-2 border border-slate-300 rounded-lg"></textarea>
+                </div>
+                <div class="text-xs">
+                    <label class="block text-slate-600 font-bold mb-1">مثال‌ها (هر خط یک مثال)</label>
+                    <textarea id="polExamples" rows="3" class="w-full px-3 py-2 border border-slate-300 rounded-lg"></textarea>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="previewPolicyChange()" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-lg">
+                        ۱. پیش‌نمایش Diff و بررسی تعارض
+                    </button>
+                    <button id="btnCommitPolicy" onclick="commitPolicyChange()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg">
+                        ۲. تایید یک‌کلیکی و بازنمایه‌سازی آنی
+                    </button>
+                </div>
+                <div id="policyPreviewBox" class="hidden border border-amber-300 bg-amber-50 rounded-xl p-3 text-xs space-y-2"></div>
+            </div>
+        </section>
+
+        <!-- ============================================================== -->
+        <!-- TAB 4: MANUAL ACTION QUEUE (isOilTag & PHOTO DELETE)           -->
+        <!-- ============================================================== -->
+        <section id="tab-manual" class="hidden flex-1 overflow-y-auto p-5 space-y-4">
+            <div class="bg-white border border-slate-200 rounded-2xl p-4 flex items-center justify-between">
+                <div>
+                    <h2 class="font-bold text-sm text-slate-800">صف اقدام دستی اپراتور (تیک نفتی isOilTag و حذف عکس پروفایل)</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">به‌دلیل نبود HAR نوشتاری، تغییرات تیک نفتی و حذف عکس پشت Feature Flag در این صف ثبت می‌شوند.</p>
+                </div>
+                <button onclick="loadManualActions()" class="px-3 py-1.5 bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold rounded-lg">
+                    بروزرسانی صف
+                </button>
+            </div>
+            <div id="manualActionsContainer" class="space-y-2.5"></div>
+        </section>
+
+        <!-- ============================================================== -->
+        <!-- TAB 5: SETTINGS, AI MODELS, FARAZ SMS DRY-RUN & LOGS           -->
+        <!-- ============================================================== -->
+        <section id="tab-settings" class="hidden flex-1 overflow-y-auto p-5 space-y-4">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <!-- Safety & AI Model Controls -->
+                <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+                    <h2 class="font-bold text-sm text-slate-800">کنترل ایمنی و موتور هوش مصنوعی (۳موتوره با تایم‌اوت ۶۰۰ ثانیه)</h2>
+                    <div class="grid grid-cols-3 gap-2 text-xs">
+                        <label class="flex items-center gap-2 p-2 bg-slate-50 rounded-lg border">
+                            <input id="cfgSandbox" type="checkbox"> <span>حالت Sandbox</span>
+                        </label>
+                        <label class="flex items-center gap-2 p-2 bg-slate-50 rounded-lg border">
+                            <input id="cfgDryRun" type="checkbox"> <span>Write Dry-Run</span>
+                        </label>
+                        <label class="flex items-center gap-2 p-2 bg-slate-50 rounded-lg border">
+                            <input id="cfgPilot" type="checkbox"> <span>حالت Pilot QA</span>
+                        </label>
+                    </div>
+                    <button onclick="saveSafetyConfig()" class="px-4 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-lg">
+                        ذخیره تنظیمات ایمنی
+                    </button>
+
+                    <div class="pt-3 border-t border-slate-100 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-slate-700">انتخاب مدل فعال (LM Studio / Antigravity CLI / OpenAI)</span>
+                            <button onclick="testActiveAiModel()" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold rounded-lg">
+                                تست پاسخ مدل
+                            </button>
+                        </div>
+                        <div id="aiModelsContainer" class="space-y-1.5 text-xs"></div>
+                    </div>
+                </div>
+
+                <!-- Faraz SMS Dry-Run Tester & Logs -->
+                <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+                    <h2 class="font-bold text-sm text-slate-800">تست امن فراز اس‌ام‌اس / ایران‌پیامک v1 (SMS_DRY_RUN)</h2>
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <input id="smsTestMobile" type="text" placeholder="09120000000" class="px-3 py-1.5 border border-slate-300 rounded-lg mono">
+                        <input id="smsTestName" type="text" placeholder="نام کارجو" value="حجت حاجیان" class="px-3 py-1.5 border border-slate-300 rounded-lg">
+                    </div>
+                    <button onclick="runSmsDryRunTest()" class="px-4 py-1.5 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold rounded-lg">
+                        اجرای تست Dry-Run پیامک ۳جزئی اقماری
+                    </button>
+                    <div id="smsLogsContainer" class="max-h-56 overflow-y-auto space-y-1.5 text-[11px]"></div>
+                </div>
+            </div>
+
+            <!-- Live System & Audit Logs -->
+            <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2">
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                    <h2 class="font-bold text-sm text-slate-800">لاگ‌های زنده سیستم و ممیزی (Audit Trail)</h2>
+                    <div class="flex items-center gap-1.5">
+                        <button onclick="copySystemLogs()" class="px-3 py-1 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-lg">📋 کپی لاگ</button>
+                        <button onclick="clearSystemLogs()" class="px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-lg">🗑️ پاک کردن لاگ</button>
+                        <button onclick="loadLogsAndAudit()" class="px-3 py-1 bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold rounded-lg">بروزرسانی</button>
+                    </div>
+                </div>
+                <div id="systemLogsContainer" class="max-h-64 overflow-y-auto bg-slate-950 text-slate-100 rounded-xl p-3 mono text-[11px] space-y-1 select-text cursor-text"></div>
+            </div>
+        </section>
+    </main>
+
+<script>
+// ============================================================================
+// Global State & Strict XSS Sanitizer (Audit Bug Fix)
+// ============================================================================
+let gStatus = null;
+let gCvs = [];
+let gSelectedCvId = null;
+let gSelectedDetail = null;
+let gPolicies = [];
+
+function escapeHtml(value) {
+    if (value === null || value === undefined) return '';
+    return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function showToast(message, isError = false) {
+    const el = document.getElementById('toastBanner');
+    el.textContent = message;
+    el.className = `fixed bottom-4 left-4 z-50 max-w-md px-4 py-3 rounded-xl shadow-lg text-xs font-bold text-white ${isError ? 'bg-rose-600' : 'bg-emerald-700'}`;
+    el.classList.remove('hidden');
+    setTimeout(() => el.classList.add('hidden'), 4500);
+}
+
+async function apiFetch(url, options = {}) {
+    const res = await fetch(url, {
+        headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+        ...options,
+    });
+    const text = await res.text();
+    let data = {};
+    try { data = text ? JSON.parse(text) : {}; } catch { data = { raw: text }; }
+    if (!res.ok) {
+        throw new Error(data.detail || data.error || `HTTP ${res.status}`);
+    }
+    return data;
+}
+
+// ============================================================================
+// Tab Switching
+// ============================================================================
+function switchTab(tabName) {
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tabName);
+    });
+    ['workspace', 'snapshots', 'policies', 'manual', 'settings'].forEach(t => {
+        const sec = document.getElementById(`tab-${t}`);
+        if (sec) sec.classList.toggle('hidden', t !== tabName);
+    });
+    if (tabName === 'policies') loadPolicies();
+    if (tabName === 'manual') loadManualActions();
+    if (tabName === 'settings') { loadAiModels(); loadSmsLogs(); loadLogsAndAudit(); }
+    if (tabName === 'snapshots' && gSelectedCvId) {
+        document.getElementById('snapshotCvIdInput').value = gSelectedCvId;
+        loadSnapshots(gSelectedCvId);
+    }
+}
+
+// ============================================================================
+// System Status & Header Controls
+// ============================================================================
+async function loadSystemStatus() {
+    try {
+        gStatus = await apiFetch('/api/status');
+        document.getElementById('headerSubInfo').textContent =
+            `موتور AI: ${gStatus.ai.provider} (${gStatus.ai.model_name}) | آستانه اطمینان: ${gStatus.confidence_threshold} | نگهداری اسنپ‌شات: ${gStatus.snapshot_retention_days} روز`;
+
+        document.getElementById('badgeSandbox').textContent = `SANDBOX: ${gStatus.sandbox_mode ? 'فعال' : 'خاموش'}`;
+        document.getElementById('badgeDryRun').textContent = `WRITE DRY-RUN: ${gStatus.write_dry_run ? 'امن (Dry-Run)' : 'زنده (Live)'}`;
+        document.getElementById('badgePilot').textContent = `PILOT: ${gStatus.pilot_mode ? 'فعال' : 'خاموش'}`;
+        document.getElementById('badgeSmsDry').textContent = `SMS DRY-RUN: ${gStatus.sms_dry_run ? 'امن' : 'زنده'}`;
+
+        document.getElementById('tabCountCvs').textContent = gStatus.counts.total_cvs;
+        document.getElementById('tabCountManual').textContent = gStatus.counts.pending_manual_actions;
+
+        document.getElementById('cfgSandbox').checked = !!gStatus.sandbox_mode;
+        document.getElementById('cfgDryRun').checked = !!gStatus.write_dry_run;
+        document.getElementById('cfgPilot').checked = !!gStatus.pilot_mode;
+
+        const qBtn = document.getElementById('btnQueueToggle');
+        qBtn.textContent = gStatus.ai_queue.is_paused ? 'ادامه صف AI' : 'توقف صف AI';
+
+        // Update per-status counts inside the 6-status dropdown so operator sees where CVs are
+        const bySt = gStatus.counts?.by_site_status || {};
+        const sel = document.getElementById('filterSiteStatus');
+        const labels = {
+            '': `همه ۶ وضعیت سایت (${gStatus.counts.total_cvs || 0})`,
+            '60': `۶۰ — بررسی نشده (${bySt['60'] || 0})`,
+            '30': `۳۰ — در انتظار پاسخ کاربر (${bySt['30'] || 0})`,
+            '40': `۴۰ — در انتظار تایید (${bySt['40'] || 0})`,
+            '50': `۵۰ — در انتظار تایید نهایی (${bySt['50'] || 0})`,
+            '10': `۱۰ — تایید شده (${bySt['10'] || 0})`,
+            '20': `۲۰ — رد شده (${bySt['20'] || 0})`,
+        };
+        Array.from(sel.options).forEach(opt => {
+            if (labels[opt.value] !== undefined) opt.textContent = labels[opt.value];
+        });
+    } catch (err) {
+        showToast(`خطا در دریافت وضعیت سیستم: ${err.message}`, true);
+    }
+}
+
+async function loadPortalStats() {
+    try {
+        const raw = await apiFetch('/api/sync/portal-stats');
+        const s = raw.stats || raw || {};
+        const fmt = v => (v === undefined || v === null) ? '—' : Number(v).toLocaleString('fa-IR');
+        document.getElementById('pStatAll').textContent = fmt(s.All ?? s.all);
+        document.getElementById('pStatNotReviewed').textContent = fmt(s.NotReviewed ?? s.notReviewed);
+        document.getElementById('pStatAwaitingUser').textContent = fmt(s.AwaitingUserAnswer ?? s.awaitingUserAnswer);
+        document.getElementById('pStatAwaitingConfirm').textContent = fmt(s.AwaitingConfirmation ?? s.awaitingConfirmation);
+        document.getElementById('pStatAwaitingFinal').textContent = fmt(s.AwaitingFinalConfirmation ?? s.awaitingFinalConfirmation);
+        document.getElementById('pStatApproved').textContent = fmt(s.AdminApproved ?? s.adminApproved);
+        document.getElementById('pStatRejected').textContent = fmt(s.AdminRejected ?? s.adminRejected);
+    } catch (err) {
+        console.warn('Portal stats load error:', err);
+    }
+}
+
+async function syncPortalWithStatus(statusCode = 'AUTO') {
+    try {
+        showToast(`در حال همگام‌سازی رزومه‌ها از پرتال (وضعیت: ${statusCode})...`);
+        const res = await apiFetch(`/api/sync/unreviewed?limit=25&status=${encodeURIComponent(statusCode)}`, { method: 'POST' });
+        const syncedCount = res.synced_count ?? res.total_fetched ?? res.count ?? 0;
+        document.getElementById('filterSiteStatus').value = (statusCode === 'AUTO' || statusCode === 'ALL') ? '' : statusCode;
+        document.getElementById('filterSubStatus').value = '';
+        document.getElementById('cvSearchInput').value = '';
+        await loadSystemStatus();
+        await loadPortalStats();
+        await loadCvList();
+        showToast(`همگام‌سازی انجام شد (${syncedCount} مورد) و کارتابل بروزرسانی شد.`);
+    } catch (err) {
+        showToast(`خطا در همگام‌سازی: ${err.message}`, true);
+    }
+}
+
+async function syncPortalResumes() {
+    return syncPortalWithStatus('AUTO');
+}
+
+async function toggleAiQueue() {
+    try {
+        const paused = gStatus?.ai_queue?.is_paused;
+        await apiFetch(paused ? '/api/ai/queue/start' : '/api/ai/queue/pause', { method: 'POST' });
+        await loadSystemStatus();
+        showToast(paused ? 'صف هوش مصنوعی فعال شد.' : 'صف هوش مصنوعی متوقف شد.');
+    } catch (err) {
+        showToast(err.message, true);
+    }
+}
+
+// ============================================================================
+// Tab 1: CV List & Detail Workspace
+// ============================================================================
+async function loadCvList() {
+    const siteStatus = document.getElementById('filterSiteStatus').value;
+    const subStatus = document.getElementById('filterSubStatus').value;
+    const params = new URLSearchParams();
+    if (siteStatus) params.set('site_status', siteStatus);
+    if (subStatus) params.set('app_sub_status', subStatus);
+    try {
+        const data = await apiFetch(`/api/cvs?${params.toString()}`);
+        gCvs = data.items || [];
+        renderCvList();
+    } catch (err) {
+        showToast(`خطا در دریافت لیست رزومه‌ها: ${err.message}`, true);
+    }
+}
+
+function renderCvList() {
+    const q = (document.getElementById('cvSearchInput').value || '').trim().toLowerCase();
+    const container = document.getElementById('cvListContainer');
+    const filtered = gCvs.filter(cv => {
+        if (!q) return true;
+        return (
+            String(cv.cv_id).includes(q) ||
+            (cv.applicant_name || '').toLowerCase().includes(q) ||
+            (cv.occupation_title || '').toLowerCase().includes(q)
+        );
+    });
+    if (!filtered.length) {
+        container.innerHTML = '<div class="p-6 text-center text-xs text-slate-400">رزومه‌ای با این فیلتر یافت نشد.</div>';
+        return;
+    }
+    container.innerHTML = filtered.map(cv => {
+        const active = String(cv.cv_id) === String(gSelectedCvId);
+        const hitlBadge = cv.operator_approved
+            ? '<span class="badge bg-emerald-100 text-emerald-800">HITL تایید شده</span>'
+            : '<span class="badge bg-slate-100 text-slate-600">در انتظار HITL</span>';
+        const conflictBadge = cv.conflict_count > 0
+            ? `<span class="badge bg-rose-100 text-rose-700">${cv.conflict_count} مغایرت</span>`
+            : '';
+        return `
+            <div onclick="selectCv('${escapeHtml(cv.cv_id)}')"
+                 class="p-3 cursor-pointer transition ${active ? 'bg-teal-50 border-r-4 border-teal-600' : 'hover:bg-slate-50'}">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="font-bold text-xs text-slate-800 truncate">${escapeHtml(cv.applicant_name || 'بدون نام')}</div>
+                    <span class="mono text-[10px] text-slate-500">#${escapeHtml(cv.cv_id)}</span>
+                </div>
+                <div class="text-[11px] text-slate-600 truncate mt-0.5">${escapeHtml(cv.occupation_title || '—')}</div>
+                <div class="flex items-center flex-wrap gap-1 mt-2">
+                    <span class="badge bg-sky-100 text-sky-800">${escapeHtml(cv.site_status_label_fa)}</span>
+                    ${cv.app_sub_status ? `<span class="badge bg-purple-100 text-purple-800 mono">${escapeHtml(cv.app_sub_status)}</span>` : ''}
+                    ${hitlBadge}
+                    ${conflictBadge}
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+async function selectCv(cvId) {
+    gSelectedCvId = String(cvId);
+    renderCvList();
+    const pane = document.getElementById('cvDetailPane');
+    pane.innerHTML = '<div class="p-8 text-center text-xs text-slate-400">در حال بارگذاری جزئیات رزومه...</div>';
+    try {
+        gSelectedDetail = await apiFetch(`/api/cvs/${encodeURIComponent(cvId)}`);
+        renderCvDetail(gSelectedDetail);
+    } catch (err) {
+        pane.innerHTML = `<div class="p-6 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700">${escapeHtml(err.message)}</div>`;
+    }
+}
+
+function renderCvDetail(detail) {
+    const s = detail.summary;
+    const rules = detail.rules_report || {};
+    const photo = detail.photo_moderation || {};
+    const san = detail.sanitization_report || {};
+    const mappings = detail.field_mappings || [];
+
+    const secondOccHtml = s.second_occupation_title
+        ? `<span class="badge bg-slate-200 text-slate-800">🔒 عنوان شغلی دوم (فقط خواندنی): ${escapeHtml(s.second_occupation_title)}</span>`
+        : '';
+
+    const photoHtml = photo.decision
+        ? `<span class="badge ${photo.decision === 'remove' ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}">گیت عکس: ${escapeHtml(photo.decision)} ${photo.reason_fa ? '— ' + escapeHtml(photo.reason_fa) : ''}</span>`
+        : '';
+
+    const oilTagHtml = rules.is_oil_tag_reason_fa
+        ? `<div class="p-2.5 rounded-xl text-xs ${rules.is_oil_tag_recommendation ? 'bg-amber-50 border border-amber-300 text-amber-900' : 'bg-slate-50 border border-slate-200 text-slate-700'}">
+               <strong>تیک نفتی (POL-CND-10):</strong> ${escapeHtml(rules.is_oil_tag_reason_fa)}
+           </div>`
+        : '';
+
+    const diffRows = mappings.map(m => {
+        const confPct = Math.round((m.pdf_confidence || 0) * 100);
+        const confClass = confPct >= 85 ? 'text-emerald-700' : (confPct > 0 ? 'text-amber-700' : 'text-slate-400');
+        const stateColor = m.comparison_state === 'CONFLICT_DETECTED'
+            ? 'bg-rose-50'
+            : (m.comparison_state === 'AUTO_FILLED_FROM_PDF' ? 'bg-emerald-50' : '');
+        const inputDisabled = m.read_only ? 'disabled bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-white';
+
+        return `
+            <tr class="border-b border-slate-100 ${stateColor}">
+                <td class="p-2 font-bold text-slate-700">
+                    ${escapeHtml(m.field_label_fa)}
+                    ${m.read_only ? '<span class="badge bg-slate-200 text-slate-700 mr-1">فقط خواندنی</span>' : ''}
+                </td>
+                <td class="p-2 text-slate-600">${escapeHtml(m.site_original_value ?? '—')}</td>
+                <td class="p-2 text-slate-800">${escapeHtml(m.pdf_extracted_value ?? '—')}</td>
+                <td class="p-2 mono font-bold ${confClass}">${confPct}%</td>
+                <td class="p-2 text-[11px] text-slate-500 max-w-xs truncate" title="${escapeHtml(m.pdf_evidence_quote)}">${escapeHtml(m.pdf_evidence_quote || '—')}</td>
+                <td class="p-2">
+                    <input type="text" data-diff-key="${escapeHtml(m.field_key)}"
+                           value="${escapeHtml(m.final_approved_value ?? m.site_original_value ?? '')}"
+                           class="w-full px-2 py-1 text-xs border border-slate-300 rounded ${inputDisabled}"
+                           ${m.read_only ? 'disabled' : ''}>
+                </td>
+            </tr>
+        `;
+    }).join('');
+
+    const checksHtml = (rules.checks || []).map(c => {
+        const cls = c.status === 'FAIL' ? 'bg-rose-50 border-rose-200 text-rose-800'
+                  : (c.status === 'WARN' ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-emerald-50 border-emerald-200 text-emerald-800');
+        return `<div class="p-2 rounded-lg border text-xs flex items-center justify-between ${cls}">
+            <span>${escapeHtml(c.message_fa)}</span>
+            <span class="mono text-[10px] font-bold">${escapeHtml(c.policy_id || c.code)}</span>
+        </div>`;
+    }).join('');
+
+    const pane = document.getElementById('cvDetailPane');
+    pane.innerHTML = `
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+            <div class="flex items-start justify-between flex-wrap gap-3">
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h2 class="font-black text-base text-slate-900">${escapeHtml(s.applicant_name || 'بدون نام')}</h2>
+                        <span class="mono text-xs text-slate-500">#${escapeHtml(s.cv_id)}</span>
+                        <span class="badge bg-sky-100 text-sky-800">${escapeHtml(s.site_status_label_fa)}</span>
+                        ${s.app_sub_status ? `<span class="badge bg-purple-100 text-purple-800 mono">${escapeHtml(s.app_sub_status)}</span>` : ''}
+                    </div>
+                    <div class="flex items-center gap-2 flex-wrap mt-2">
+                        <span class="badge bg-teal-100 text-teal-800">عنوان اول: ${escapeHtml(s.occupation_title || '—')}</span>
+                        ${secondOccHtml}
+                        ${photoHtml}
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap">
+                    <button onclick="analyzeCurrentCv()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg">تحلیل مجدد AI</button>
+                    <button onclick="openPdfPreview('${escapeHtml(s.cv_id)}')" class="px-3 py-1.5 bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold rounded-lg">مشاهده PDF</button>
+                    <button onclick="operatorApproveCurrentCv()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg">۱. تایید HITL اپراتور</button>
+                    <button onclick="injectCurrentCv()" class="px-3 py-1.5 bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold rounded-lg">۲. ارسال به سایت (Write-Back)</button>
+                </div>
+            </div>
+            ${oilTagHtml}
+        </div>
+
+        <!-- Diff Preview Table -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2">
+            <h3 class="font-bold text-xs text-slate-800">پیش‌نمایش تطبیق و Diff (تایید اجباری HITL پیش از نوشتن زنده)</h3>
+            <div class="overflow-x-auto">
+                <table class="w-full text-right text-xs border-collapse">
+                    <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                        <tr>
+                            <th class="p-2">فیلد</th>
+                            <th class="p-2">مقدار فعلی سایت</th>
+                            <th class="p-2">استخراج PDF</th>
+                            <th class="p-2">اطمینان</th>
+                            <th class="p-2">شاهد متنی</th>
+                            <th class="p-2">مقدار نهایی تاییدشده</th>
+                        </tr>
+                    </thead>
+                    <tbody>${diffRows || '<tr><td colspan="6" class="p-4 text-center text-slate-400">نگاشتی ثبت نشده است.</td></tr>'}</tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Zero-Hallucination Bio Editor + Rules Report -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2">
+                <h3 class="font-bold text-xs text-slate-800">پیش‌نویس بخش «درباره من» (Zero-Hallucination Bio)</h3>
+                <textarea id="bioDraftInput" rows="5" class="w-full p-2.5 text-xs border border-slate-300 rounded-xl">${escapeHtml(detail.biography_draft_html || '')}</textarea>
+                ${san.was_modified ? `<div class="text-[11px] text-amber-700 bg-amber-50 p-2 rounded-lg">پاکسازی POL-GLB-03 روی ${san.changes?.length || 0} فیلد اعمال شده است.</div>` : ''}
+            </div>
+            <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2">
+                <div class="flex items-center justify-between">
+                    <h3 class="font-bold text-xs text-slate-800">گزارش ارزیابی قوانین نسخه ۲.۱</h3>
+                    <span class="mono text-[10px] text-slate-500">تعداد رفت‌وبرگشت: ${escapeHtml(rules.bounce_count ?? 0)}</span>
+                </div>
+                <div class="text-xs text-slate-700 bg-slate-50 p-2 rounded-lg">${escapeHtml(rules.suggested_operator_note || 'هنوز ارزیابی نشده است.')}</div>
+                <div class="space-y-1.5 max-h-48 overflow-y-auto">${checksHtml}</div>
+            </div>
+        </div>
+    `;
+}
+
+async function analyzeCurrentCv() {
+    if (!gSelectedCvId) return;
+    try {
+        showToast(`در حال اجرای پایپلاین نسخه ۲.۱ برای رزومه #${gSelectedCvId}...`);
+        await apiFetch(`/api/cvs/${encodeURIComponent(gSelectedCvId)}/analyze`, { method: 'POST' });
+        showToast('تحلیل هوش مصنوعی و قوانین با موفقیت انجام شد.');
+        await loadCvList();
+        await selectCv(gSelectedCvId);
+    } catch (err) {
+        showToast(`خطا در تحلیل: ${err.message}`, true);
+    }
+}
+
+async function openPdfPreview(cvId) {
+    const url = `/api/cvs/${encodeURIComponent(cvId)}/pdf`;
+    try {
+        const res = await fetch(url, { method: 'HEAD' });
+        if (res.status === 404) {
+            showToast('فایل PDF برای این رزومه در حافظه محلی موجود نیست (404).', true);
+            return;
+        }
+        window.open(url, '_blank');
+    } catch {
+        window.open(url, '_blank');
+    }
+}
+
+async function operatorApproveCurrentCv() {
+    if (!gSelectedCvId) return;
+    const approvedFields = {};
+    document.querySelectorAll('input[data-diff-key]:not(:disabled)').forEach(inp => {
+        approvedFields[inp.dataset.diffKey] = inp.value;
+    });
+    const bioHtml = document.getElementById('bioDraftInput')?.value || null;
+    try {
+        await apiFetch(`/api/cvs/${encodeURIComponent(gSelectedCvId)}/operator-approve`, {
+            method: 'POST',
+            body: JSON.stringify({
+                approved_fields: approvedFields,
+                biography_html: bioHtml,
+                target_site_status: gSelectedDetail?.rules_report?.suggested_site_status || null,
+            }),
+        });
+        showToast('تایید صریح اپراتور (HITL) ثبت شد. اکنون امکان ارسال به سایت وجود دارد.');
+        await loadCvList();
+        await selectCv(gSelectedCvId);
+    } catch (err) {
+        showToast(`خطا در ثبت تایید HITL: ${err.message}`, true);
+    }
+}
+
+async function injectCurrentCv() {
+    if (!gSelectedCvId) return;
+    try {
+        const res = await apiFetch(`/api/cvs/${encodeURIComponent(gSelectedCvId)}/inject`, {
+            method: 'POST',
+            body: JSON.stringify({
+                change_status_to: gSelectedDetail?.rules_report?.suggested_site_status || null,
+            }),
+        });
+        showToast(res.dry_run ? 'عملیات در حالت امن Dry-Run شبیه‌سازی شد.' : 'تغییرات با موفقیت روی سایت ثبت شد.');
+        await loadSystemStatus();
+        await selectCv(gSelectedCvId);
+    } catch (err) {
+        showToast(`مسدودسازی یا خطا در ارسال: ${err.message}`, true);
+    }
+}
+
+// ============================================================================
+// Tab 2: 90-Day Snapshots
+// ============================================================================
+function loadSnapshotsForInput() {
+    const id = document.getElementById('snapshotCvIdInput').value.trim();
+    if (!id) { showToast('لطفاً شناسه رزومه را وارد کنید.', true); return; }
+    loadSnapshots(id);
+}
+
+async function loadSnapshots(cvId) {
+    const box = document.getElementById('snapshotsContainer');
+    try {
+        const data = await apiFetch(`/api/cvs/${encodeURIComponent(cvId)}/snapshots`);
+        const snaps = data.snapshots || [];
+        if (!snaps.length) {
+            box.innerHTML = `<div class="text-slate-500">هیچ اسنپ‌شاتی برای رزومه #${escapeHtml(cvId)} ثبت نشده است.</div>`;
+            return;
+        }
+        box.innerHTML = snaps.map(sn => `
+            <div class="p-3 border border-slate-200 rounded-xl mb-2 flex items-center justify-between flex-wrap gap-2">
+                <div class="space-y-1">
+                    <div class="font-bold text-slate-800">اسنپ‌شات #${escapeHtml(sn.id)} — ${escapeHtml(sn.snapshot_type)} <span class="badge bg-sky-100 text-sky-800">${escapeHtml(sn.lifecycle_status)}</span></div>
+                    <div class="text-[11px] text-slate-500">تاریخ انقضا (۹۰ روز): ${escapeHtml(sn.expires_at || '—')} | تصمیم کاربر: ${escapeHtml(sn.user_decision || 'نامشخص')}</div>
+                    ${sn.photo_removal_reason ? `<div class="text-[11px] text-rose-700">دلیل حذف عکس آرشیوشده: ${escapeHtml(sn.photo_removal_reason)}</div>` : ''}
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button onclick="confirmSnapshot(${sn.id})" class="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-[11px] font-bold">تایید کاربر</button>
+                    <button onclick="rejectSnapshot(${sn.id})" class="px-2.5 py-1 bg-amber-600 text-white rounded-lg text-[11px] font-bold">اعتراض کاربر</button>
+                    <button onclick="rollbackSnapshot('${escapeHtml(cvId)}', ${sn.id})" class="px-2.5 py-1 bg-rose-600 text-white rounded-lg text-[11px] font-bold">Rollback</button>
+                </div>
+            </div>
+        `).join('');
+    } catch (err) {
+        showToast(err.message, true);
+    }
+}
+
+async function confirmSnapshot(id) {
+    try { await apiFetch(`/api/snapshots/${id}/confirm`, { method: 'POST', body: JSON.stringify({ note: 'تاییدشده توسط اپراتور' }) }); showToast('تایید کاربر ثبت شد.'); }
+    catch (e) { showToast(e.message, true); }
+}
+
+async function rejectSnapshot(id) {
+    try { await apiFetch(`/api/snapshots/${id}/reject`, { method: 'POST', body: JSON.stringify({ note: 'اعتراض کاربر ثبت شد' }) }); showToast('اعتراض کاربر ثبت شد.'); }
+    catch (e) { showToast(e.message, true); }
+}
+
+async function rollbackSnapshot(cvId, snapshotId) {
+    try {
+        await apiFetch(`/api/cvs/${encodeURIComponent(cvId)}/rollback`, {
+            method: 'POST',
+            body: JSON.stringify({ snapshot_id: snapshotId, reason: 'درخواست بازگشت از پنل اپراتور' }),
+        });
+        showToast('عملیات بازگشت به اسنپ‌شات اجرا شد.');
+    } catch (e) { showToast(e.message, true); }
+}
+
+async function runLifecycleOnce() {
+    try {
+        const res = await apiFetch('/api/lifecycle/run-once', { method: 'POST' });
+        showToast(`چرخه نگهداری اجرا شد: ${res.offshore_nudges_sent} پیامک اقماری، ${res.snapshots_purged} پاکسازی اسنپ‌شات.`);
+    } catch (e) { showToast(e.message, true); }
+}
+
+// ============================================================================
+// Tab 3: Policy RAG CRUD
+// ============================================================================
+async function loadPolicies() {
+    try {
+        const data = await apiFetch('/api/policies');
+        gPolicies = data.cards || [];
+        document.getElementById('tabCountPolicies').textContent = gPolicies.length;
+        const container = document.getElementById('policyCardsList');
+        container.innerHTML = gPolicies.map(c => `
+            <div onclick="fillPolicyForm('${escapeHtml(c.rule_id)}')" class="p-3 bg-white border border-slate-200 hover:border-teal-500 rounded-xl cursor-pointer transition">
+                <div class="flex items-center justify-between">
+                    <span class="mono font-bold text-xs text-teal-800">${escapeHtml(c.rule_id)}</span>
+                    <div class="flex items-center gap-1">
+                        <span class="badge ${c.scope === 'GLOBAL' ? 'bg-indigo-100 text-indigo-800' : 'bg-amber-100 text-amber-800'}">${escapeHtml(c.scope)}</span>
+                        <span class="badge bg-slate-100 text-slate-600">v${escapeHtml(c.version)}</span>
+                    </div>
+                </div>
+                <div class="font-bold text-xs text-slate-800 mt-1">${escapeHtml(c.title)}</div>
+                <div class="text-[11px] text-slate-600 mt-1 line-clamp-2">${escapeHtml(c.rule_text)}</div>
+            </div>
+        `).join('');
+    } catch (err) {
+        showToast(err.message, true);
+    }
+}
+
+function fillPolicyForm(ruleId) {
+    const card = gPolicies.find(c => c.rule_id === ruleId);
+    if (!card) return;
+    document.getElementById('polRuleId').value = card.rule_id;
+    document.getElementById('polScope').value = card.scope;
+    document.getElementById('polTitle').value = card.title;
+    document.getElementById('polTriggers').value = (card.triggers || []).join(', ');
+    document.getElementById('polRuleText').value = card.rule_text;
+    document.getElementById('polExamples').value = (card.examples || []).join('\n');
+    document.getElementById('policyPreviewBox').classList.add('hidden');
+}
+
+function resetPolicyForm() {
+    document.getElementById('polRuleId').value = '';
+    document.getElementById('polScope').value = 'CONDITIONAL';
+    document.getElementById('polTitle').value = '';
+    document.getElementById('polTriggers').value = '';
+    document.getElementById('polRuleText').value = '';
+    document.getElementById('polExamples').value = '';
+    document.getElementById('policyPreviewBox').classList.add('hidden');
+}
+
+function _collectPolicyPayload() {
+    return {
+        rule_id: document.getElementById('polRuleId').value.trim(),
+        scope: document.getElementById('polScope').value,
+        title: document.getElementById('polTitle').value.trim(),
+        triggers: document.getElementById('polTriggers').value.split(',').map(s => s.trim()).filter(Boolean),
+        rule_text: document.getElementById('polRuleText').value.trim(),
+        examples: document.getElementById('polExamples').value.split('\n').map(s => s.trim()).filter(Boolean),
+        status: 'active',
+        updated_by: 'operator',
+    };
+}
+
+async function previewPolicyChange() {
+    const payload = _collectPolicyPayload();
+    if (!payload.rule_id || !payload.rule_text) {
+        showToast('شناسه کارت و متن قانون الزامی است.', true);
+        return;
+    }
+    try {
+        const res = await apiFetch('/api/policies/preview', { method: 'POST', body: JSON.stringify(payload) });
+        const box = document.getElementById('policyPreviewBox');
+        const conflicts = (res.conflicts || []).map(c => `<li class="text-rose-700">${escapeHtml(c)}</li>`).join('');
+        box.innerHTML = `
+            <div class="font-bold text-amber-900">پیش‌نمایش تغییر (${escapeHtml(res.operation || 'UPDATE')})</div>
+            ${conflicts ? `<ul class="list-disc pr-4 space-y-0.5">${conflicts}</ul>` : '<div class="text-emerald-700">هیچ تعارضی با کارت‌های موجود شناسایی نشد.</div>'}
+            <pre class="bg-white border border-amber-200 rounded-lg p-2 overflow-x-auto text-[11px] whitespace-pre-wrap">${escapeHtml(res.diff_preview || 'بدون تغییر متنی')}</pre>
+        `;
+        box.classList.remove('hidden');
+    } catch (err) {
+        showToast(err.message, true);
+    }
+}
+
+async function commitPolicyChange() {
+    const payload = _collectPolicyPayload();
+    if (!payload.rule_id || !payload.rule_text) {
+        showToast('شناسه کارت و متن قانون الزامی است.', true);
+        return;
+    }
+    try {
+        await apiFetch('/api/policies/commit', { method: 'POST', body: JSON.stringify(payload) });
+        showToast(`کارت ${payload.rule_id} با موفقیت ذخیره و در موتور Policy RAG بازنمایه‌سازی شد.`);
+        await loadPolicies();
+    } catch (err) {
+        showToast(err.message, true);
+    }
+}
+
+// ============================================================================
+// Tab 4: Manual Action Queue
+// ============================================================================
+async function loadManualActions() {
+    const container = document.getElementById('manualActionsContainer');
+    try {
+        const data = await apiFetch('/api/manual-actions');
+        const items = data.items || [];
+        document.getElementById('tabCountManual').textContent = items.length;
+        if (!items.length) {
+            container.innerHTML = '<div class="bg-white border border-slate-200 rounded-2xl p-6 text-center text-xs text-slate-400">هیچ اقدام دستی در صف انتظار وجود ندارد.</div>';
+            return;
+        }
+        container.innerHTML = items.map(a => `
+            <div class="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-3">
+                <div class="space-y-1 text-xs">
+                    <div class="flex items-center gap-2">
+                        <span class="badge bg-rose-100 text-rose-800 mono">${escapeHtml(a.action_type)}</span>
+                        <span class="font-bold text-slate-800">رزومه #${escapeHtml(a.cv_id)}</span>
+                        ${a.policy_id ? `<span class="badge bg-slate-100 text-slate-600 mono">${escapeHtml(a.policy_id)}</span>` : ''}
+                    </div>
+                    <div class="text-slate-600">${escapeHtml(a.reason_fa)}</div>
+                </div>
+                <button onclick="resolveManualAction(${a.id})" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shrink-0">
+                    ثبت انجام شد
+                </button>
+            </div>
+        `).join('');
+    } catch (err) {
+        showToast(err.message, true);
+    }
+}
+
+async function resolveManualAction(id) {
+    try {
+        await apiFetch(`/api/manual-actions/${id}/resolve`, {
+            method: 'POST',
+            body: JSON.stringify({ status: 'COMPLETED', resolved_by: 'operator' }),
+        });
+        showToast('اقدام دستی با موفقیت بسته شد.');
+        await loadManualActions();
+        await loadSystemStatus();
+    } catch (err) {
+        showToast(err.message, true);
+    }
+}
+
+// ============================================================================
+// Tab 5: Settings, AI Models, Faraz SMS & Logs
+// ============================================================================
+async function saveSafetyConfig() {
+    try {
+        await apiFetch('/api/config', {
+            method: 'POST',
+            body: JSON.stringify({
+                sandbox_mode: document.getElementById('cfgSandbox').checked,
+                write_dry_run: document.getElementById('cfgDryRun').checked,
+                pilot_mode: document.getElementById('cfgPilot').checked,
+            }),
+        });
+        showToast('تنظیمات ایمنی ذخیره شد.');
+        await loadSystemStatus();
+    } catch (err) {
+        showToast(err.message, true);
+    }
+}
+
+async function loadAiModels() {
+    const container = document.getElementById('aiModelsContainer');
+    try {
+        const data = await apiFetch('/api/ai/models');
+        const models = data.models || [];
+        if (!models.length) {
+            container.innerHTML = '<div class="text-slate-400">مدلی یافت نشد (LM Studio یا Antigravity CLI بررسی شود).</div>';
+            return;
+        }
+        container.innerHTML = models.map(m => `
+            <div class="p-2 rounded-lg border flex items-center justify-between ${m.is_current ? 'border-teal-500 bg-teal-50' : 'border-slate-200'}">
+                <div>
+                    <div class="font-bold text-slate-800">${escapeHtml(m.name)}</div>
+                    <div class="text-[10px] text-slate-500 mono">${escapeHtml(m.provider)} | vision=${m.has_vision}</div>
+                </div>
+                <button onclick="selectAiModel('${escapeHtml(m.id)}', '${escapeHtml(m.provider)}')"
+                        class="px-2.5 py-1 ${m.is_current ? 'bg-teal-600 text-white' : 'bg-slate-200 text-slate-800'} rounded text-[11px] font-bold">
+                    ${m.is_current ? 'فعال' : 'انتخاب'}
+                </button>
+            </div>
+        `).join('');
+    } catch (err) {
+        container.innerHTML = `<div class="text-rose-600">${escapeHtml(err.message)}</div>`;
+    }
+}
+
+async function selectAiModel(modelId, provider) {
+    try {
+        await apiFetch('/api/ai/select-model', { method: 'POST', body: JSON.stringify({ model_id: modelId, provider }) });
+        showToast(`مدل ${modelId} فعال شد.`);
+        await loadSystemStatus();
+        await loadAiModels();
+    } catch (err) {
+        showToast(err.message, true);
+    }
+}
+
+async function testActiveAiModel() {
+    try {
+        showToast('در حال ارسال پینگ تست به مدل فعال...');
+        const res = await apiFetch('/api/ai/test-model', { method: 'POST' });
+        if (res.success) showToast(`پاسخ موفق از ${res.model} در ${res.latency_ms}ms`);
+        else showToast(`خطا در تست مدل: ${res.error}`, true);
+    } catch (err) {
+        showToast(err.message, true);
+    }
+}
+
+async function runSmsDryRunTest() {
+    const mobile = document.getElementById('smsTestMobile').value.trim();
+    const name = document.getElementById('smsTestName').value.trim();
+    if (!mobile) { showToast('شماره موبایل را وارد کنید.', true); return; }
+    try {
+        const res = await apiFetch('/api/sms/test-dry-run', {
+            method: 'POST',
+            body: JSON.stringify({ mobile, candidate_name: name, missing_sections: ['سوابق شغلی'], nudge_day: 0 }),
+        });
+        showToast(res.success ? `تست Dry-Run پیامک به ${res.recipient} ثبت شد.` : `خطا: ${res.error}`, !res.success);
+        await loadSmsLogs();
+    } catch (err) {
+        showToast(err.message, true);
+    }
+}
+
+async function loadSmsLogs() {
+    const container = document.getElementById('smsLogsContainer');
+    try {
+        const data = await apiFetch('/api/sms/logs');
+        const logs = data.logs || [];
+        if (!logs.length) {
+            container.innerHTML = '<div class="text-slate-400">هنوز لاگ پیامکی ثبت نشده است.</div>';
+            return;
+        }
+        container.innerHTML = logs.map(l => `
+            <div class="p-2 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between">
+                <span><strong>${escapeHtml(l.scenario)}</strong> → <span class="mono">${escapeHtml(l.mobile)}</span></span>
+                <span class="badge ${l.is_dry_run ? 'bg-sky-100 text-sky-800' : 'bg-emerald-100 text-emerald-800'}">${escapeHtml(l.status)}</span>
+            </div>
+        `).join('');
+    } catch (err) {
+        container.innerHTML = `<div class="text-rose-600">${escapeHtml(err.message)}</div>`;
+    }
+}
+
+async function loadLogsAndAudit() {
+    const container = document.getElementById('systemLogsContainer');
+    try {
+        const data = await apiFetch('/api/logs?limit=60');
+        const logs = data.logs || [];
+        gLastLogsText = logs.map(l =>
+            `[${l.timestamp || ''}] [${l.level || 'INFO'}] [${l.module || 'SYS'}] ${l.message || ''}`
+        ).join('\n');
+        container.innerHTML = logs.map(l =>
+            `<div>[${escapeHtml(l.timestamp || '')}] [${escapeHtml(l.level || 'INFO')}] [${escapeHtml(l.module || 'SYS')}] ${escapeHtml(l.message || '')}</div>`
+        ).join('') || '<div class="text-slate-400">لاگی ثبت نشده است.</div>';
+    } catch (err) {
+        container.textContent = err.message;
+    }
+}
+
+// ============================================================================
+// Initial Bootstrap
+// ============================================================================
+let gLastLogsText = '';
+
+function applyDarkMode(isDark) {
+    document.documentElement.classList.toggle('dark', !!isDark);
+    const btn = document.getElementById('btnThemeToggle');
+    if (btn) btn.textContent = isDark ? '☀️ تم روشن' : '🌙 دارک مود';
+}
+
+function toggleDarkMode() {
+    const nextDark = !document.documentElement.classList.contains('dark');
+    localStorage.setItem('ioj_theme', nextDark ? 'dark' : 'light');
+    applyDarkMode(nextDark);
+}
+
+async function copySystemLogs() {
+    const text = gLastLogsText || document.getElementById('systemLogsContainer')?.innerText || '';
+    if (!text.trim()) {
+        showToast('لاگی برای کپی کردن وجود ندارد.', true);
+        return;
+    }
+    try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+        } else {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+        }
+        showToast('متن لاگ‌ها با موفقیت در کلیپ‌بورد کپی شد.');
+    } catch (err) {
+        showToast(`خطا در کپی لاگ: ${err.message}`, true);
+    }
+}
+
+async function clearSystemLogs() {
+    try {
+        await apiFetch('/api/logs/clear', { method: 'POST' });
+        gLastLogsText = '';
+        document.getElementById('systemLogsContainer').innerHTML = '<div class="text-slate-400">لاگ‌ها پاک شدند.</div>';
+        showToast('لاگ‌های سیستم پاک شدند.');
+    } catch (err) {
+        showToast(`خطا در پاک کردن لاگ: ${err.message}`, true);
+    }
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+    const savedTheme = localStorage.getItem('ioj_theme');
+    applyDarkMode(savedTheme === 'dark');
+    await loadSystemStatus();
+    loadPortalStats();
+    await loadCvList();
+    setInterval(loadSystemStatus, 15000);
+});
+</script>
+</body>
+</html>

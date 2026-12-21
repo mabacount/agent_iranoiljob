@@ -105,6 +105,7 @@ DEFAULT_SANDBOX_MODE: bool = _env_bool("SANDBOX_MODE", True)
 DEFAULT_WRITE_DRY_RUN: bool = _env_bool("WRITE_DRY_RUN", True)
 SANDBOX_ALLOWED_CV_IDS: List[str] = _env_str_list("SANDBOX_ALLOWED_CV_IDS", [])
 LIVE_SYNC_ON_STARTUP: bool = _env_bool("LIVE_SYNC_ON_STARTUP", True)
+AI_AUTO_QUEUE_ON_STARTUP: bool = _env_bool("AI_AUTO_QUEUE_ON_STARTUP", False)
 PILOT_MODE: bool = _env_bool("PILOT_MODE", True)
 
 # HAR Feature Flags (Production 1 safe defaults: Dry-Run / Operator Manual Queue)

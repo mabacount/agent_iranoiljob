@@ -31,7 +31,7 @@ from backend.ai.pdf_processor import PdfProcessor
 from backend.ai.photo_moderator import DecoupledPhotoModerator
 from backend.ai.rules_engine import RulesEngine
 from backend.ai.text_sanitizer import GlobalFreeTextSanitizer
-from backend.config import AI_MAX_VISION_PAGES, AI_TIMEOUT_SECONDS
+from backend.config import AI_AUTO_QUEUE_ON_STARTUP, AI_MAX_VISION_PAGES, AI_TIMEOUT_SECONDS
 from backend.database.db import SessionLocal
 from backend.database.models import CvRecord
 from backend.database.repository import (
@@ -92,10 +92,11 @@ class AiQueueWorker:
                 db.close()
 
             self._running = True
-            self._is_paused = False
+            self._is_paused = not AI_AUTO_QUEUE_ON_STARTUP
             self._thread = threading.Thread(target=self._run_loop, daemon=True)
             self._thread.start()
-            SystemLogger.info("ورکر صف هوش مصنوعی نسخه ۲.۱ با موفقیت فعال شد.", module="AI_WORKER")
+            mode_lbl = 'خودکار' if AI_AUTO_QUEUE_ON_STARTUP else 'تایید دستی اپراتور (دونه‌دونه)'
+            SystemLogger.info(f"ورکر صف هوش مصنوعی نسخه ۲.۲ در حالت «{mode_lbl}» آماده شد.", module="AI_WORKER")
 
     def stop(self) -> None:
         self._running = False

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -26,7 +27,9 @@ from sqlalchemy.orm import Session
 
 from backend.ai.lmstudio_client import LmStudioClient
 from backend.config import (
+    AI_AUTO_QUEUE_ON_STARTUP,
     AI_TIMEOUT_SECONDS,
+    LIVE_SYNC_ON_STARTUP,
     CONFIDENCE_THRESHOLD,
     EMPTY_PROFILE_TTL_DAYS,
     ENABLE_LIVE_OIL_TAG_WRITE,
@@ -179,6 +182,14 @@ class PolicyChangeRequest(BaseModel):
     updated_by: str = "operator"
 
 
+class OperatorFeedbackRequest(BaseModel):
+    field_key: str = "general"
+    action_title: Optional[str] = None
+    feedback_note: str
+    create_policy_card: bool = True
+    scope: str = "GLOBAL"
+
+
 class ResolveManualActionRequest(BaseModel):
     status: str = "COMPLETED"
     resolved_by: str = "operator"
@@ -231,6 +242,280 @@ def _serialize_cv_summary(rec: CvRecord) -> Dict[str, Any]:
     }
 
 
+def _norm_txt(val: Any) -> str:
+    return " ".join(str(val or "").strip().lower().split())
+
+
+def _build_action_plan(
+    rec: CvRecord,
+    canonical: Dict[str, Any],
+    mappings: List[Any],
+    rules_report: Dict[str, Any],
+    sanitization_report: Dict[str, Any],
+    ai_extraction: Dict[str, Any],
+    manual_actions: List[Any],
+) -> List[Dict[str, Any]]:
+    """
+    Builds a transparent, operator-controlled Action Plan where every proposed change
+    includes its exact reason/reference (policy_id + PDF evidence/sanitizer source),
+    editable proposed value, and default approval state.
+    """
+    actions: List[Dict[str, Any]] = []
+    san_changes = (sanitization_report or {}).get("changes") or []
+    san_by_field = {}
+    for ch in san_changes:
+        fp = str(ch.get("field_path") or "")
+        san_by_field[fp] = ch
+
+    # 1. Scalar field mappings (skip aboutMe since biography card handles it richly; skip courses/skills summaries handled below)
+    for m in mappings:
+        fk = m.field_key
+        if fk in ("aboutMe", "biography_html", "courses", "skills", "job_experiences", "work_experience", "work_experiences", "experience", "educational_records", "education", "educations"):
+            continue
+        is_ro = fk in ("secondOccupationId", "secondOccupationTitle", "secondJobPositionTypeRefId")
+        site_val = m.site_original_value
+        pdf_val = m.pdf_extracted_value
+        final_val = m.final_approved_value if m.final_approved_value not in (None, "") else (pdf_val if pdf_val not in (None, "") else site_val)
+        changed = _norm_txt(site_val) != _norm_txt(final_val) and bool(str(final_val or "").strip())
+        if not changed and not is_ro and m.comparison_state not in ("CONFLICT_DETECTED", "AUTO_FILLED_FROM_PDF"):
+            continue
+
+        policy_id = "POL-GLB-01"
+        if fk == "englishName":
+            policy_id = "POL-GLB-02"
+        elif fk == "occupationTitle":
+            policy_id = "POL-CND-02"
+        elif is_ro:
+            policy_id = "POL-GLB-04"
+
+        ref_parts = []
+        if is_ro:
+            ref_parts.append("هوش مصنوعی به عنوان شغلی دوم دست نمی‌زند؛ در صورت نیاز می‌توانید به‌صورت دستی آن را ویرایش و تایید کنید.")
+        elif fk == "englishName":
+            ref_parts.append("مغایرت نام انگلیسی ثبت‌شده در سایت با نام فارسی کارجو.")
+        elif m.pdf_evidence_quote:
+            ref_parts.append(f"شاهد استخراج‌شده از PDF: «{m.pdf_evidence_quote}»")
+        else:
+            ref_parts.append("تطبیق فرم سایت با فایل PDF شخصی کارجو.")
+
+        actions.append({
+            "action_id": f"field:{fk}",
+            "kind": "field",
+            "field_key": fk,
+            "title_fa": f"اصلاح {m.field_label_fa}",
+            "current_value": site_val or "—",
+            "proposed_value": final_val or "",
+            "policy_id": policy_id,
+            "reference_fa": " | ".join(ref_parts),
+            "confidence": float(m.pdf_confidence or 0.0),
+            "editable": True,
+            "read_only": False,
+            "ai_hands_off": is_ro,
+            "default_approved": (not is_ro) and (changed or m.comparison_state in ("CONFLICT_DETECTED", "AUTO_FILLED_FROM_PDF", "OPERATOR_APPROVED")),
+        })
+
+    # 2. Biography / About Me (POL-GLB-03)
+    curr_bio = ((canonical or {}).get("descriptions") or {}).get("job_seeker_description_html") or ""
+    draft_bio = rec.biography_draft_html or ""
+    if draft_bio.strip() and _norm_txt(curr_bio) != _norm_txt(draft_bio):
+        bio_refs = ["بازنویسی حرفه‌ای بدون توهم (Zero-Hallucination Bio) بر اساس فایل PDF و سوابق."]
+        if sanitization_report and sanitization_report.get("was_modified"):
+            removed_all = []
+            for ch in san_changes:
+                removed_all.extend(ch.get("removed_phrases") or [])
+            if removed_all:
+                bio_refs.append(f"پاکسازی عبارات غیرحرفه‌ای/نامعتبر: {', '.join(str(x) for x in removed_all[:4])}")
+        actions.append({
+            "action_id": "biography:aboutMe",
+            "kind": "biography",
+            "field_key": "biography_html",
+            "title_fa": "به‌روزرسانی و پاکسازی بخش «درباره من»",
+            "current_value": curr_bio or "—",
+            "proposed_value": draft_bio,
+            "policy_id": "POL-GLB-03",
+            "reference_fa": " | ".join(bio_refs),
+            "confidence": float((ai_extraction or {}).get("overall_extraction_confidence") or 0.9),
+            "editable": True,
+            "read_only": False,
+            "default_approved": True,
+        })
+
+    # 3. New Job Experiences from PDF (POST /JobExperience)
+    existing_exp_titles = {
+        _norm_txt(e.get("title") or e.get("job_title"))
+        for e in ((canonical or {}).get("work_experiences") or [])
+        if isinstance(e, dict)
+    }
+    ext_exps = (ai_extraction or {}).get("work_experiences") or (ai_extraction or {}).get("extracted_work_experiences") or []
+    new_exps = []
+    for ex in ext_exps:
+        if not isinstance(ex, dict):
+            continue
+        t = str(ex.get("title") or ex.get("job_title") or "").strip()
+        comp = str(ex.get("company") or ex.get("organization") or "").strip()
+        if not t:
+            continue
+        if _norm_txt(t) in existing_exp_titles:
+            continue
+        new_exps.append({
+            "title": f"{t} — {comp}" if comp and comp not in t else t,
+            "startYear": ex.get("start_year") or ex.get("startYear"),
+            "endYear": ex.get("end_year") or ex.get("endYear"),
+            "isWorking": bool(ex.get("is_current") or ex.get("isWorking") or False),
+            "description": str(ex.get("description") or comp or "").strip(),
+            "location": str(ex.get("location") or "").strip(),
+        })
+    if new_exps:
+        actions.append({
+            "action_id": "subsection:new_job_experiences",
+            "kind": "new_job_experiences",
+            "field_key": "new_job_experiences",
+            "title_fa": f"افزودن {len(new_exps)} سابقه شغلی جدید از PDF (POST /JobExperience)",
+            "current_value": f"{len((canonical or {}).get('work_experiences') or [])} سابقه ثبت‌شده در سایت",
+            "proposed_value": json.dumps(new_exps, ensure_ascii=False, indent=2),
+            "structured_payload": new_exps,
+            "policy_id": "POL-CND-01",
+            "reference_fa": "سوابق شغلی استخراج‌شده از PDF شخصی کارجو که در فرم سایت ثبت نشده‌اند.",
+            "confidence": float((ai_extraction or {}).get("overall_extraction_confidence") or 0.9),
+            "editable": True,
+            "read_only": False,
+            "default_approved": True,
+        })
+
+    # 4. New Educational Records from PDF (POST /EducationalRecord)
+    existing_edu_keys = {
+        (_norm_txt(e.get("degree") or e.get("education_level_title")), _norm_txt(e.get("university") or e.get("university_title")))
+        for e in ((canonical or {}).get("educations") or [])
+        if isinstance(e, dict)
+    }
+    ext_edus = (ai_extraction or {}).get("educations") or (ai_extraction or {}).get("extracted_educations") or []
+    new_edus = []
+    for ed in ext_edus:
+        if not isinstance(ed, dict):
+            continue
+        deg = str(ed.get("degree") or ed.get("education_level") or ed.get("title") or "").strip()
+        major = str(ed.get("major") or ed.get("field_of_study") or ed.get("majorsrefTitle") or "").strip()
+        uni = str(ed.get("university") or ed.get("universityRefTitle") or "").strip()
+        if not (deg or major or uni):
+            continue
+        if (_norm_txt(deg), _norm_txt(uni)) in existing_edu_keys:
+            continue
+        new_edus.append({
+            "title": f"{deg} {major}".strip() or deg or major,
+            "educationLevel": deg,
+            "majorsrefTitle": major,
+            "universityRefTitle": uni,
+            "startYear": ed.get("start_year") or ed.get("startYear"),
+            "endYear": ed.get("end_year") or ed.get("endYear"),
+        })
+    if new_edus:
+        actions.append({
+            "action_id": "subsection:new_educational_records",
+            "kind": "new_educational_records",
+            "field_key": "new_educational_records",
+            "title_fa": f"افزودن {len(new_edus)} مدرک تحصیلی جدید از PDF (POST /EducationalRecord)",
+            "current_value": f"{len((canonical or {}).get('educations') or [])} مدرک ثبت‌شده در سایت",
+            "proposed_value": json.dumps(new_edus, ensure_ascii=False, indent=2),
+            "structured_payload": new_edus,
+            "policy_id": "POL-CND-01",
+            "reference_fa": "مدارک تحصیلی استخراج‌شده از PDF شخصی کارجو که در فرم سایت وجود ندارند.",
+            "confidence": float((ai_extraction or {}).get("overall_extraction_confidence") or 0.9),
+            "editable": True,
+            "read_only": False,
+            "default_approved": True,
+        })
+
+    # 5. New Course Documents from PDF / Vision Page 2 (POST /CourseDocument)
+    existing_course_titles = {
+        _norm_txt(c.get("title"))
+        for c in ((canonical or {}).get("course_documents") or [])
+        if isinstance(c, dict)
+    }
+    ext_courses = (ai_extraction or {}).get("extracted_courses") or (ai_extraction or {}).get("courses") or []
+    new_courses = []
+    for c in ext_courses:
+        if isinstance(c, str) and c.strip():
+            if _norm_txt(c) not in existing_course_titles:
+                new_courses.append({"title": c.strip(), "issueYear": None, "organization": "", "description": ""})
+        elif isinstance(c, dict):
+            ct = str(c.get("title") or c.get("name") or "").strip()
+            if not ct or _norm_txt(ct) in existing_course_titles:
+                continue
+            new_courses.append({
+                "title": ct,
+                "issueYear": str(c.get("issue_year") or c.get("issueYear") or c.get("year") or "").strip() or None,
+                "organization": str(c.get("organization") or c.get("issuer") or "").strip(),
+                "description": str(c.get("description") or "").strip(),
+            })
+    if new_courses:
+        course_ref = "دوره‌ها و گواهینامه‌های استخراج‌شده از PDF / تصاویر پیوست (Vision)."
+        if any("course_documents" in str(k) for k in san_by_field):
+            course_ref += " | هشدار: در دوره‌های فعلی سایت متن بی‌معنی/ناقص شناسایی شده است."
+        actions.append({
+            "action_id": "subsection:new_course_documents",
+            "kind": "new_course_documents",
+            "field_key": "new_course_documents",
+            "title_fa": f"افزودن {len(new_courses)} دوره و گواهینامه جدید از PDF (POST /CourseDocument)",
+            "current_value": f"{len((canonical or {}).get('course_documents') or [])} دوره ثبت‌شده در سایت",
+            "proposed_value": json.dumps(new_courses, ensure_ascii=False, indent=2),
+            "structured_payload": new_courses,
+            "policy_id": "POL-GLB-03",
+            "reference_fa": course_ref,
+            "confidence": float((ai_extraction or {}).get("overall_extraction_confidence") or 0.9),
+            "editable": True,
+            "read_only": False,
+            "default_approved": True,
+        })
+
+    # 6. Status Change Proposal (GET /Resume/ChangeStatus)
+    suggested_st = (rules_report or {}).get("suggested_site_status")
+    if suggested_st is not None:
+        curr_st_lbl = SITE_STATUS_LABELS_FA.get(rec.site_status, str(rec.site_status))
+        sug_st_lbl = SITE_STATUS_LABELS_FA.get(int(suggested_st), str(suggested_st))
+        triggered_pols = [
+            str(c.get("policy_id"))
+            for c in ((rules_report or {}).get("checks") or [])
+            if c.get("policy_id") and c.get("status") in ("FAIL", "WARN")
+        ]
+        pol_ref = ", ".join(dict.fromkeys(triggered_pols)) or "POL-CND-01"
+        note_ref = (rules_report or {}).get("suggested_operator_note") or "بر اساس ارزیابی موتور قوانین نسخه ۲.۲"
+        actions.append({
+            "action_id": "status:target_site_status",
+            "kind": "status_change",
+            "field_key": "target_site_status",
+            "title_fa": f"تغییر وضعیت رزومه روی سایت ({curr_st_lbl} ← {sug_st_lbl})",
+            "current_value": f"{rec.site_status} — {curr_st_lbl}",
+            "proposed_value": str(int(suggested_st)),
+            "policy_id": pol_ref,
+            "reference_fa": note_ref,
+            "confidence": 1.0,
+            "editable": True,
+            "read_only": False,
+            "default_approved": int(suggested_st) != int(rec.site_status or 0),
+        })
+
+    # 7. Manual Actions (Photo Delete / Oil Tag)
+    for a in manual_actions:
+        if a.status != "PENDING":
+            continue
+        actions.append({
+            "action_id": f"manual:{a.id}",
+            "kind": "manual_action",
+            "field_key": a.action_type,
+            "title_fa": f"اقدام دستی در پنل سایت: {a.action_type}",
+            "current_value": str(a.current_value or "—"),
+            "proposed_value": str(a.recommended_value or "—"),
+            "policy_id": a.policy_id or "POL-CND-09",
+            "reference_fa": a.reason_fa or "نیازمند اقدام دستی اپراتور در پنل ادمین سایت.",
+            "confidence": 1.0,
+            "editable": False,
+            "read_only": True,
+            "default_approved": False,
+        })
+
+    return actions
+
+
 # ==============================================================================
 # System Status, Config, Logs & Audit
 # ==============================================================================
@@ -260,7 +545,9 @@ def get_system_status(db: Session = Depends(get_db)):
         status_counts[str(int(st))] = db.query(CvRecord).filter(CvRecord.site_status == int(st)).count()
 
     return {
-        "version": "2.1.0-production1",
+        "version": "2.2.0-operator-workflow",
+        "live_sync_on_startup": LIVE_SYNC_ON_STARTUP,
+        "ai_auto_queue_on_startup": AI_AUTO_QUEUE_ON_STARTUP,
         "sandbox_mode": SystemConfigRepo.is_sandbox_mode(db),
         "write_dry_run": SystemConfigRepo.is_dry_run(db),
         "pilot_mode": SystemConfigRepo.is_pilot_mode(db),
@@ -275,8 +562,10 @@ def get_system_status(db: Session = Depends(get_db)):
         "sandbox_allowed_cv_ids": SystemConfigRepo.get_allowed_sandbox_ids(db),
         "ai": {
             "provider": ai_client.provider,
+            "endpoint": ai_client.base_url,
             "model_name": ai_client.model_name,
             "use_vision": ai_client.use_vision,
+            "has_api_key": bool(ai_client.api_key),
             "available": ai_client.is_available(),
             "timeout_seconds": ai_client.default_timeout,
         },
@@ -421,8 +710,43 @@ def get_portal_stats():
 
 
 @app.post("/api/sync/unreviewed")
-def sync_unreviewed_resumes(limit: int = 25, status: str = "AUTO"):
-    return CvCrawler.sync_unreviewed_resumes(limit=limit, status_filter=status)
+def sync_unreviewed_resumes(
+    limit: int = 25,
+    status: str = "AUTO",
+    mirror_portal: bool = True,
+    db: Session = Depends(get_db),
+):
+    res = CvCrawler.sync_unreviewed_resumes(limit=limit, status_filter=status)
+    # Reconcile stale local CvRecords so the sidebar mirrors the live portal accurately
+    # (cv_snapshots, policy_cards, and audit_logs are NEVER deleted).
+    if mirror_portal and isinstance(res, dict) and res.get("status") != "error":
+        live_ids = {str(x) for x in (res.get("synced_ids") or res.get("cv_ids") or [])}
+        status_str = str(status).strip().upper()
+        if status_str.isdigit():
+            st_int = int(status_str)
+            stale_q = db.query(CvRecord).filter(CvRecord.site_status == st_int)
+            removed = 0
+            for row in stale_q.all():
+                if str(row.cv_id) not in live_ids:
+                    db.delete(row)
+                    removed += 1
+            if removed:
+                db.commit()
+                res["pruned_stale_count"] = removed
+        elif status_str == "AUTO":
+            # If live portal has 0 NotReviewed (60), prune stale local status=60 rows
+            try:
+                pstats = CvCrawler.get_portal_statistics()
+                st_map = (pstats.get("stats") if isinstance(pstats, dict) else {}) or pstats or {}
+                live_unreviewed = int(st_map.get("NotReviewed", st_map.get("notReviewed", -1)))
+                if live_unreviewed == 0:
+                    removed = db.query(CvRecord).filter(CvRecord.site_status == 60).delete(synchronize_session=False)
+                    if removed:
+                        db.commit()
+                        res["pruned_stale_unreviewed"] = removed
+            except Exception:
+                pass
+    return res
 
 
 # ==============================================================================
@@ -462,8 +786,39 @@ def get_cv_detail(cv_id: str, db: Session = Depends(get_db)):
     snapshots = SnapshotRepo.list_by_cv(db, str(cv_id))
     manual_actions = ManualActionRepo.list_by_cv(db, str(cv_id))
     sms_logs = SmsLogRepo.list_by_cv(db, str(cv_id))
+    canonical_obj = _safe_json_load(rec.canonical_json, {})
+    rules_obj = _safe_json_load(rec.rules_report_json, {})
+    san_obj = _safe_json_load(rec.sanitization_report_json, {})
+    ai_ext_obj = _safe_json_load(rec.ai_extraction_json, {})
+    action_plan = _build_action_plan(
+        rec=rec,
+        canonical=canonical_obj,
+        mappings=mappings,
+        rules_report=rules_obj,
+        sanitization_report=san_obj,
+        ai_extraction=ai_ext_obj,
+        manual_actions=manual_actions,
+    )
+    cv_audit_rows = (
+        db.query(AuditLog)
+        .filter(AuditLog.cv_id == str(cv_id))
+        .order_by(AuditLog.created_at.desc())
+        .limit(20)
+        .all()
+    )
 
     return {
+        "action_plan": action_plan,
+        "recent_audit_logs": [
+            {
+                "log_id": r.log_id,
+                "action_type": r.action_type,
+                "status": r.status,
+                "details": _safe_json_load(r.details_json, r.details_json),
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+            }
+            for r in cv_audit_rows
+        ],
         "summary": _serialize_cv_summary(rec),
         "canonical": _safe_json_load(rec.canonical_json, {}),
         "rules_report": _safe_json_load(rec.rules_report_json, {}),
@@ -565,11 +920,7 @@ def analyze_single_cv(cv_id: str):
 
 @app.post("/api/cvs/{cv_id}/approve")
 def approve_single_field(cv_id: str, req: ApproveFieldRequest, db: Session = Depends(get_db)):
-    if req.field_key in ("secondOccupationId", "secondOccupationTitle", "secondJobPositionTypeRefId"):
-        raise HTTPException(
-            status_code=400,
-            detail="فیلد عنوان شغلی دوم در فاز Production 1 فقط خواندنی است و قابل تغییر نیست.",
-        )
+    # AI never auto-modifies secondOccupation*, but explicit operator manual edit is permitted.
     mappings = CvFieldMappingRepo.get_by_cv_id(db, str(cv_id))
     updated = False
     for m in mappings:
@@ -584,6 +935,76 @@ def approve_single_field(cv_id: str, req: ApproveFieldRequest, db: Session = Dep
     return {"status": "ok", "cv_id": str(cv_id), "field_key": req.field_key, "approved_value": req.approved_value}
 
 
+@app.post("/api/cvs/{cv_id}/feedback")
+def submit_operator_feedback(cv_id: str, req: OperatorFeedbackRequest, db: Session = Depends(get_db)):
+    """
+    Closed-Loop Operator Learning: saves operator correction note and immediately
+    promotes it to an active Policy RAG card (`POL-LRN-XX`) + re-indexes PolicyRagEngine
+    so the AI does not repeat the same error on future resumes.
+    """
+    note = (req.feedback_note or "").strip()
+    if len(note) < 4:
+        raise HTTPException(status_code=400, detail="متن نکته یا قانون اصلاحی باید حداقل ۴ کاراکتر باشد.")
+
+    created_rule_id = None
+    reindexed_count = 0
+
+    if req.create_policy_card:
+        existing_cards = PolicyCardRepo.list_all(db, include_deprecated=True)
+        max_num = 0
+        for c in existing_cards:
+            m = re.match(r"^POL-LRN-(\d+)$", str(c.rule_id or ""))
+            if m:
+                max_num = max(max_num, int(m.group(1)))
+        created_rule_id = f"POL-LRN-{max_num + 1:02d}"
+        title_str = (req.action_title or f"قانون یادگیری اپراتور ({req.field_key})").strip()[:110]
+        triggers = [t for t in [req.field_key, "operator_feedback", "learned_rule"] if t]
+        PolicyRagEngine.get_instance().commit_policy_change(
+            db=db,
+            operation="CREATE",
+            card_data={
+                "rule_id": created_rule_id,
+                "scope": req.scope if req.scope in ("GLOBAL", "CONDITIONAL") else "GLOBAL",
+                "title": title_str,
+                "triggers": triggers,
+                "rule_text": note,
+                "examples": [f"ثبت‌شده توسط اپراتور هنگام بررسی رزومه #{cv_id}"],
+                "status": "active",
+            },
+            updated_by="operator_feedback",
+        )
+        reindexed_count = PolicyRagEngine.get_instance().reindex(db)
+
+    AuditLogRepo.log(
+        db=db,
+        action_type="OPERATOR_FEEDBACK_LEARNED",
+        status="SUCCESS",
+        cv_id=str(cv_id),
+        details={
+            "field_key": req.field_key,
+            "feedback_note": note,
+            "created_rule_id": created_rule_id,
+            "reindexed_count": reindexed_count,
+        },
+    )
+    SystemLogger.success(
+        f"بازخورد یادگیری اپراتور برای رزومه #{cv_id} ثبت شد"
+        + (f" و کارت قانون {created_rule_id} در موتور Policy RAG فعال شد." if created_rule_id else "."),
+        module="POLICY_LEARNING",
+    )
+    return {
+        "status": "ok",
+        "cv_id": str(cv_id),
+        "rule_id": created_rule_id,
+        "reindexed_cards": reindexed_count,
+        "message": (
+            f"قانون جدید {created_rule_id} در حافظه Policy RAG ثبت و فوری نمایه‌سازی شد."
+            if created_rule_id
+            else "نکته اپراتور در لاگ ثبت شد."
+        ),
+    }
+
+
 @app.post("/api/cvs/{cv_id}/operator-approve")
 def operator_approve_cv(cv_id: str, req: OperatorApproveRequest, db: Session = Depends(get_db)):
     """Mandatory HITL Gate: explicitly approves Diff + biography before any live site write."""
@@ -591,12 +1012,8 @@ def operator_approve_cv(cv_id: str, req: OperatorApproveRequest, db: Session = D
     if not rec:
         raise HTTPException(status_code=404, detail=f"رزومه #{cv_id} یافت نشد.")
 
-    # Guard against mutating read-only secondOccupation fields
-    sanitized_fields = {
-        k: v
-        for k, v in (req.approved_fields or {}).items()
-        if k not in ("secondOccupationId", "secondOccupationTitle", "secondJobPositionTypeRefId")
-    }
+    # Operator may explicitly edit any field including secondOccupationTitle (AI remains hands-off)
+    sanitized_fields = dict(req.approved_fields or {})
 
     approved_payload = {
         "fields": sanitized_fields,
