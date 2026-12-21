@@ -425,6 +425,24 @@
                         ذخیره تنظیمات ایمنی
                     </button>
 
+                    <!-- Wave 12: Persistent Vault & 1-Click Operator Export ZIP -->
+                    <div class="pt-3 border-t border-slate-100 space-y-2 bg-indigo-50/60 p-3 rounded-xl border border-indigo-200">
+                        <div class="flex items-center justify-between flex-wrap gap-2">
+                            <div>
+                                <div class="text-xs font-black text-indigo-950">📦 خروجی داده‌ها و ارسال گزارش هفتگی به مدیر پروژه</div>
+                                <div class="text-[10px] text-indigo-700 mt-0.5">شامل دیتابیس پاکسازی‌شده (بدون رمز/توکن)، قوانین یادگرفته‌شده، آمار عملکرد و لاگ‌ها</div>
+                            </div>
+                            <button type="button" onclick="downloadOperatorExportZip()"
+                                    class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black rounded-xl shadow-sm shrink-0">
+                                ⬇️ دانلود بسته گزارش (ZIP)
+                            </button>
+                        </div>
+                        <div class="text-[10px] text-slate-600 flex items-center gap-1.5 flex-wrap">
+                            <span class="font-bold">مسیر پوشه داده‌های دائمی (VAULT_DIR):</span>
+                            <code id="cfgVaultDirPath" class="mono bg-white px-2 py-0.5 rounded border border-indigo-200 text-slate-800 select-all">—</code>
+                        </div>
+                    </div>
+
                     <!-- Direct API / Provider Connection Form -->
                     <div class="pt-3 border-t border-slate-100 space-y-2.5">
                         <div class="flex items-center justify-between flex-wrap gap-2">
@@ -611,6 +629,8 @@ async function loadSystemStatus() {
             }
         }
         const pSel = document.getElementById('cfgLlmProvider');
+        const vPath = document.getElementById('cfgVaultDirPath');
+        if (vPath && gStatus.vault_dir) vPath.innerText = gStatus.vault_dir;
         if (pSel && !pSel.dataset.touched) {
             pSel.value = gStatus.ai.provider || 'local';
             const epIn = document.getElementById('cfgAiEndpoint');
@@ -2547,6 +2567,11 @@ async function saveFullManualForm() {
         setActivityState(`❌ خطا در ذخیره ویرایش دستی #${gSelectedCvId}`, err.message, false);
         showToast(`خطا در ذخیره دستی: ${err.message}`, true);
     }
+}
+
+function downloadOperatorExportZip() {
+    window.location.href = '/api/export/operator-package';
+    showToast('در حال آماده‌سازی و دانلود بسته گزارش امن (ZIP)...');
 }
 
 function fillApiPreset(kind) {

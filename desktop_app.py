@@ -19,7 +19,19 @@ import webbrowser
 
 import uvicorn
 
-# Ensure stdout handles UTF-8 on Windows
+# Ensure stdout/stderr are never None in PyInstaller --noconsole mode (prevents uvicorn isatty() crash)
+if sys.stdout is None or sys.stderr is None:
+    _log_dir = os.path.join(
+        os.getenv("LOCALAPPDATA") or os.path.expanduser("~"),
+        "IranOilJob_CV_Copilot",
+    )
+    os.makedirs(_log_dir, exist_ok=True)
+    _log_file = open(os.path.join(_log_dir, "desktop_app.log"), "a", encoding="utf-8", buffering=1)
+    if sys.stdout is None:
+        sys.stdout = _log_file
+    if sys.stderr is None:
+        sys.stderr = _log_file
+
 if sys.platform.startswith("win"):
     try:
         sys.stdout.reconfigure(encoding="utf-8")
@@ -52,12 +64,39 @@ def free_port(port: int = 8000) -> None:
         pass
 
 
-def start_server() -> None:
+def start_server(port: int = 8000) -> None:
     """Runs Uvicorn FastAPI server in background thread (lifespan manages DB & workers)."""
-    uvicorn.run(app, host="127.0.0.1", port=8000, log_level="warning")
+    uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning", log_config=None)
+
+
+def run_smoke_test(port: int = 8000) -> int:
+    """Starts FastAPI, verifies /api/status (200) and /api/export/operator-package (200 ZIP), and exits."""
+    import urllib.request
+
+    free_port(port)
+    server_thread = threading.Thread(target=start_server, args=(port,), daemon=True)
+    server_thread.start()
+    base = f"http://127.0.0.1:{port}"
+    for _ in range(30):
+        try:
+            with urllib.request.urlopen(f"{base}/api/status", timeout=3) as r:
+                if r.status == 200:
+                    body = r.read().decode("utf-8", errors="replace")
+                    print(f"[SMOKE_STATUS_200] {body[:300]}")
+                    with urllib.request.urlopen(f"{base}/api/export/operator-package", timeout=10) as zr:
+                        zdata = zr.read()
+                        print(f"[SMOKE_EXPORT_200] bytes={len(zdata)} pk={zdata[:2] == b'PK'}")
+                    return 0
+        except Exception:
+            time.sleep(0.5)
+    print("[SMOKE_TEST_FAIL] Server did not respond with HTTP 200 in time.")
+    return 1
 
 
 def main() -> None:
+    if "--smoke-test" in sys.argv or os.getenv("IOJ_SMOKE_TEST") == "1":
+        sys.exit(run_smoke_test(int(os.getenv("IOJ_PORT", "8000"))))
+
     print("=" * 68)
     print("      IranOilJob CV Copilot — Production 1 (v2.1)")
     print("   Policy RAG | Multi-Page Vision | 90d Snapshot | Mandatory HITL")

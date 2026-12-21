@@ -9,6 +9,8 @@ Fixes Audit Bugs:
 from __future__ import annotations
 
 import os
+import shutil
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -20,22 +22,107 @@ except ImportError:  # pragma: no cover - graceful fallback before pip install
 
 
 # ---------------------------------------------------------------------------
-# Base Paths
+# Base Paths & Persistent AppData Vault (Safe for Weekly .exe Updates)
 # ---------------------------------------------------------------------------
-ROOT_DIR = Path(__file__).resolve().parent.parent
-ENV_FILE_PATH = ROOT_DIR / ".env"
+IS_FROZEN: bool = bool(getattr(sys, "frozen", False))
+BUNDLE_DIR: Path = (
+    Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent))
+    if IS_FROZEN
+    else Path(__file__).resolve().parent.parent
+)
+APP_EXEC_DIR: Path = (
+    Path(sys.executable).resolve().parent
+    if IS_FROZEN
+    else Path(__file__).resolve().parent.parent
+)
+ROOT_DIR: Path = BUNDLE_DIR
+
+_LOCAL_APP_DATA_ROOT = Path(
+    os.getenv("LOCALAPPDATA") or (Path.home() / "AppData" / "Local")
+) / "IranOilJob_CV_Copilot"
+
+_env_use_appdata = os.getenv("IOJ_USE_LOCALAPPDATA", "").strip().lower() in {"1", "true", "yes", "on"}
+USE_LOCALAPPDATA: bool = IS_FROZEN or _env_use_appdata
+
+# Load .env from executable folder, persistent AppData root, or bundle dir
+_env_candidates = [
+    APP_EXEC_DIR / ".env",
+    _LOCAL_APP_DATA_ROOT / ".env",
+    BUNDLE_DIR / ".env",
+]
+ENV_FILE_PATH = next((p for p in _env_candidates if p.exists()), APP_EXEC_DIR / ".env")
 
 if load_dotenv is not None and ENV_FILE_PATH.exists():
     load_dotenv(dotenv_path=ENV_FILE_PATH, override=False)
 
-VAULT_DIR = ROOT_DIR / "vault"
+# Re-check IOJ_USE_LOCALAPPDATA after loading .env
+if not USE_LOCALAPPDATA:
+    USE_LOCALAPPDATA = os.getenv("IOJ_USE_LOCALAPPDATA", "").strip().lower() in {"1", "true", "yes", "on"}
+
+VAULT_DIR: Path = (_LOCAL_APP_DATA_ROOT / "vault") if USE_LOCALAPPDATA else (APP_EXEC_DIR / "vault")
+
+
+def migrate_legacy_vault_if_needed() -> None:
+    """
+    Safe First-Run Migration:
+    When running with %LOCALAPPDATA% vault, if the target DB does not yet exist
+    and a legacy `vault/` exists beside the executable or working directory,
+    safely copy `cv_copilot.db`, `auth/`, `backups/`, `pdfs/`, `schema/`, and `lookups_cache/`
+    WITHOUT deleting the original source files.
+    """
+    if not USE_LOCALAPPDATA:
+        return
+    VAULT_DIR.mkdir(parents=True, exist_ok=True)
+    target_db = VAULT_DIR / "cv_copilot.db"
+    if target_db.exists():
+        return
+
+    legacy_candidates = [APP_EXEC_DIR / "vault", Path.cwd() / "vault"]
+    for src_vault in legacy_candidates:
+        if src_vault.resolve() == VAULT_DIR.resolve():
+            continue
+        src_db = src_vault / "cv_copilot.db"
+        if src_db.exists():
+            try:
+                shutil.copy2(src_db, target_db)
+            except Exception:
+                pass
+            for sub in ("auth", "backups", "pdfs", "schema", "lookups_cache"):
+                src_sub = src_vault / sub
+                if src_sub.exists() and src_sub.is_dir():
+                    try:
+                        shutil.copytree(src_sub, VAULT_DIR / sub, dirs_exist_ok=True)
+                    except Exception:
+                        pass
+            break
+
+    # Also copy .env to AppData root if present beside app and missing in AppData
+    if ENV_FILE_PATH.exists() and ENV_FILE_PATH.parent.resolve() != _LOCAL_APP_DATA_ROOT.resolve():
+        target_env = _LOCAL_APP_DATA_ROOT / ".env"
+        if not target_env.exists():
+            try:
+                _LOCAL_APP_DATA_ROOT.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(ENV_FILE_PATH, target_env)
+            except Exception:
+                pass
+
+
+migrate_legacy_vault_if_needed()
+
 AUTH_DIR = VAULT_DIR / "auth"
 BACKUP_DIR = VAULT_DIR / "backups"
 PDFS_DIR = VAULT_DIR / "pdfs"
 SYNTHETIC_DIR = VAULT_DIR / "synthetic_test_data"
 SCHEMA_DIR = VAULT_DIR / "schema"
-POLICY_DIR = VAULT_DIR / "policy"
 LOOKUPS_CACHE_DIR = VAULT_DIR / "lookups_cache"
+
+# Bundled read-only policy seed cards (resolved from _MEIPASS when frozen)
+_bundled_policy_dir = BUNDLE_DIR / "vault" / "policy"
+if not (_bundled_policy_dir / "seed_policies.json").exists():
+    _alt_policy_dir = BUNDLE_DIR / "backend" / "policy"
+    if (_alt_policy_dir / "seed_policies.json").exists():
+        _bundled_policy_dir = _alt_policy_dir
+POLICY_DIR = _bundled_policy_dir
 
 DB_PATH = VAULT_DIR / "cv_copilot.db"
 STORAGE_STATE_PATH = AUTH_DIR / "storage_state.json"
@@ -159,7 +246,11 @@ _review_queue_raw = os.getenv("REVIEW_QUEUE_DIR", "vault/review_queue").strip()
 REVIEW_QUEUE_DIR: Path = (
     Path(_review_queue_raw)
     if Path(_review_queue_raw).is_absolute()
-    else (ROOT_DIR / _review_queue_raw)
+    else (
+        VAULT_DIR / "review_queue"
+        if _review_queue_raw.replace("\\", "/").strip("/") == "vault/review_queue"
+        else (APP_EXEC_DIR / _review_queue_raw)
+    )
 )
 
 EMPTY_PROFILE_TTL_DAYS: int = _env_int("EMPTY_PROFILE_TTL_DAYS", 45)

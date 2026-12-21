@@ -29,15 +29,19 @@ from backend.ai.lmstudio_client import LmStudioClient
 from backend.config import (
     AI_AUTO_QUEUE_ON_STARTUP,
     AI_TIMEOUT_SECONDS,
-    LIVE_SYNC_ON_STARTUP,
     CONFIDENCE_THRESHOLD,
+    DB_PATH,
     EMPTY_PROFILE_TTL_DAYS,
     ENABLE_LIVE_OIL_TAG_WRITE,
     ENABLE_LIVE_PHOTO_DELETE,
+    IS_FROZEN,
+    LIVE_SYNC_ON_STARTUP,
     PILOT_MODE,
     ROOT_DIR,
     SMS_DRY_RUN,
     SNAPSHOT_RETENTION_DAYS,
+    USE_LOCALAPPDATA,
+    VAULT_DIR,
 )
 from backend.database.db import SessionLocal, get_db, init_db
 from backend.database.models import AuditLog, CvRecord
@@ -565,6 +569,9 @@ def get_system_status(db: Session = Depends(get_db)):
 
     return {
         "version": "2.2.0-operator-workflow",
+        "vault_dir": str(VAULT_DIR),
+        "is_frozen": IS_FROZEN,
+        "use_localappdata": USE_LOCALAPPDATA,
         "live_sync_on_startup": LIVE_SYNC_ON_STARTUP,
         "ai_auto_queue_on_startup": AI_AUTO_QUEUE_ON_STARTUP,
         "sandbox_mode": SystemConfigRepo.is_sandbox_mode(db),
@@ -1736,6 +1743,134 @@ def get_lifecycle_status():
 @app.post("/api/lifecycle/run-once")
 def trigger_lifecycle_once():
     return SnapshotLifecycleWorker.get_instance().run_once()
+
+
+# ==============================================================================
+# Wave 12: 1-Click Sanitized Operator Data & Weekly Report Export (ZIP)
+# ==============================================================================
+@app.get("/api/export/operator-package")
+def export_operator_package(db: Session = Depends(get_db)):
+    """
+    Exports a sanitized operator report ZIP containing:
+    - cv_copilot_sanitized.db (via SQLite online backup API, with sensitive keys stripped)
+    - learned_policies.json (custom/edited/learned policy cards including POL-LRN-*)
+    - audit_logs.json
+    - operator_summary.json (totals, approved, rejected, avg conflicts, daily breakdown)
+    - recent_system_logs.txt
+    NEVER includes credentials, tokens, JWTs, .env, or API keys.
+    """
+    import io
+    import sqlite3
+    import tempfile
+    import zipfile
+    from collections import defaultdict
+    from datetime import datetime
+    from fastapi.responses import Response
+    from backend.database.models import PolicyCard
+
+    now_str = datetime.now().strftime("%Y%m%d_%H%M")
+    zip_filename = f"IranOilJob_Operator_Export_{now_str}.zip"
+
+    # 1. Learned / customized policy cards
+    policy_rows = db.query(PolicyCard).order_by(PolicyCard.rule_id.asc()).all()
+    learned_policies = []
+    for p in policy_rows:
+        is_learned = (
+            str(p.rule_id or "").startswith("POL-LRN-")
+            or (p.version or 1) > 1
+            or (p.updated_by and p.updated_by not in ("system_seed", "seed"))
+        )
+        if is_learned:
+            learned_policies.append({
+                "rule_id": p.rule_id,
+                "scope": p.scope,
+                "title": p.title,
+                "triggers": _safe_json_load(p.triggers_json, []),
+                "rule_text": p.rule_text,
+                "examples": _safe_json_load(p.examples_json, []),
+                "status": p.status,
+                "version": p.version,
+                "updated_by": p.updated_by,
+                "updated_at": p.updated_at.isoformat() if p.updated_at else None,
+            })
+
+    # 2. Audit logs & daily breakdown
+    audit_rows = db.query(AuditLog).order_by(AuditLog.created_at.desc()).limit(2000).all()
+    audit_logs = []
+    by_day: Dict[str, Dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    for a in audit_rows:
+        day_key = a.created_at.strftime("%Y-%m-%d") if a.created_at else "unknown"
+        by_day[day_key][a.action_type or "UNKNOWN"] += 1
+        by_day[day_key]["_total"] += 1
+        audit_logs.append({
+            "log_id": a.log_id,
+            "cv_id": a.cv_id,
+            "action_type": a.action_type,
+            "status": a.status,
+            "details": _safe_json_load(a.details_json, a.details_json),
+            "created_at": a.created_at.isoformat() if a.created_at else None,
+        })
+
+    # 3. Operator summary
+    all_cvs = db.query(CvRecord).all()
+    total_cvs = len(all_cvs)
+    reviewed_count = sum(1 for c in all_cvs if c.local_pipeline_status in ("READY_FOR_REVIEW", "APPROVED_BY_OPERATOR", "COMPLETED", "SYNCED_TO_SITE"))
+    approved_count = sum(1 for c in all_cvs if c.operator_approved_at is not None or c.site_status == 10)
+    rejected_count = sum(1 for c in all_cvs if c.site_status == 20)
+    avg_conflicts = round(sum(int(c.conflict_count or 0) for c in all_cvs) / total_cvs, 2) if total_cvs else 0.0
+    operator_summary = {
+        "generated_at": datetime.utcnow().isoformat(),
+        "vault_dir": str(VAULT_DIR),
+        "total_cvs_in_db": total_cvs,
+        "reviewed_cvs": reviewed_count,
+        "approved_cvs": approved_count,
+        "rejected_cvs": rejected_count,
+        "average_conflicts_per_cv": avg_conflicts,
+        "learned_policies_count": len(learned_policies),
+        "total_audit_events": len(audit_logs),
+        "daily_actions": {k: dict(v) for k, v in sorted(by_day.items(), reverse=True)},
+    }
+
+    # 4. Recent system logs
+    sys_logs = SystemLogger.get_recent_logs(limit=500)
+    sys_logs_txt = "\n".join(
+        f"[{l.get('timestamp', '')}] [{l.get('level', '')}] [{l.get('module', '')}] {l.get('message', '')}"
+        for l in sys_logs
+    )
+
+    # 5. Sanitized SQLite DB copy using online backup API
+    zip_buf = io.BytesIO()
+    with tempfile.TemporaryDirectory() as tmpdir:
+        sanitized_db_path = Path(tmpdir) / "cv_copilot_sanitized.db"
+        src_conn = sqlite3.connect(str(DB_PATH))
+        dst_conn = sqlite3.connect(str(sanitized_db_path))
+        try:
+            src_conn.backup(dst_conn)
+            dst_conn.execute(
+                "DELETE FROM system_config WHERE "
+                "lower(key) LIKE '%key%' OR lower(key) LIKE '%token%' OR "
+                "lower(key) LIKE '%secret%' OR lower(key) LIKE '%password%' OR "
+                "lower(key) LIKE '%auth%'"
+            )
+            dst_conn.commit()
+            dst_conn.execute("VACUUM")
+        finally:
+            dst_conn.close()
+            src_conn.close()
+
+        with zipfile.ZipFile(zip_buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.write(sanitized_db_path, arcname="cv_copilot_sanitized.db")
+            zf.writestr("learned_policies.json", json.dumps(learned_policies, ensure_ascii=False, indent=2))
+            zf.writestr("audit_logs.json", json.dumps(audit_logs, ensure_ascii=False, indent=2))
+            zf.writestr("operator_summary.json", json.dumps(operator_summary, ensure_ascii=False, indent=2))
+            zf.writestr("recent_system_logs.txt", sys_logs_txt)
+
+    AuditLogRepo.log(db, action_type="OPERATOR_EXPORT_PACKAGE", status="SUCCESS", details={"filename": zip_filename})
+    return Response(
+        content=zip_buf.getvalue(),
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{zip_filename}"'},
+    )
 
 
 # ==============================================================================

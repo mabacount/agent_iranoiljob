@@ -16,9 +16,11 @@ import os
 import threading
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Callable, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional
 import fitz  # PyMuPDF
-from playwright.sync_api import Page
+
+if TYPE_CHECKING:
+    from playwright.sync_api import Page
 
 from backend.config import BASE_URL, LIVE_SYNC_ON_STARTUP, PDFS_DIR
 from backend.database.db import SessionLocal
@@ -316,7 +318,7 @@ class CvCrawler:
     # Preserved Playwright Helper Methods (Backward Compatibility)
     # ------------------------------------------------------------------
     @staticmethod
-    def extract_cv_links_from_page(page: Page) -> List[Dict[str, str]]:
+    def extract_cv_links_from_page(page: "Page") -> List[Dict[str, str]]:
         links_data = page.evaluate(
             """
             () => {

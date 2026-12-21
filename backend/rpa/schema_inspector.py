@@ -1,7 +1,8 @@
 import json
 import os
-from typing import Dict, Any, List
-from playwright.sync_api import Page
+from typing import TYPE_CHECKING, Dict, Any, List
+if TYPE_CHECKING:
+    from playwright.sync_api import Page
 from backend.config import SCHEMA_MAP_PATH
 
 class SchemaInspector:
@@ -9,7 +10,7 @@ class SchemaInspector:
     Scans the form on a CV page to extract all field selectors, labels, and dropdown choices.
     """
     @staticmethod
-    def inspect_cv_form(page: Page) -> Dict[str, Any]:
+    def inspect_cv_form(page: "Page") -> Dict[str, Any]:
         inspector_js = """
         () => {
             const schema = {

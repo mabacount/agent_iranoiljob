@@ -68,7 +68,10 @@ htmlcov/
 Thumbs.db
 desktop.ini
 
-# --- 8. Temp Files ---
+# --- 8. Temp & Build Artifacts ---
 scratch/
 tmp/
 *.tmp
+dist/
+build/
+*.spec.bak
