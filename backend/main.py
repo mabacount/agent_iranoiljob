@@ -915,6 +915,219 @@ def lookup_skills(q: str = Query(default="")):
         raise HTTPException(status_code=502, detail=f"خطا در جستجوی مهارت از سایت: {exc}")
 
 
+@app.get("/api/portal/search")
+def portal_global_search(
+    q: str = Query(default=""),
+    status: Optional[int] = Query(default=None),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=25, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    """Live server-side search & pagination directly against iranoiljob.com/api/fa/Resume."""
+    query = q.strip()
+    client = IranOilJobApiClient()
+    results_map: Dict[str, Dict[str, Any]] = {}
+    total_count = 0
+
+    def _add_raw_item(raw: Dict[str, Any]) -> None:
+        cid = str(raw.get("id") or "")
+        if not cid:
+            return
+        js = raw.get("jobSeeker") if isinstance(raw.get("jobSeeker"), dict) else {}
+        fn = (js.get("firstName") or raw.get("firstName") or "").strip()
+        ln = (js.get("lastName") or raw.get("lastName") or "").strip()
+        full_name = (f"{fn} {ln}".strip()) or raw.get("fullName") or f"کارجو #{cid}"
+        occ = raw.get("occupationTitle") or ""
+        if occ:
+            full_name = f"{full_name} ({occ})"
+        st_code = raw.get("status")
+        results_map[cid] = {
+            "cv_id": cid,
+            "applicant_name": full_name,
+            "mobile": js.get("mobile") or raw.get("mobile") or "",
+            "occupation_title": occ,
+            "second_occupation_title": raw.get("secondOccupationTitle") or "",
+            "site_status": st_code,
+            "site_status_label_fa": SITE_STATUS_LABELS_FA.get(st_code, str(st_code)),
+            "is_oil_tag": bool(raw.get("isOilTag")),
+            "in_local_db": CvRecordRepo.get(db, cid) is not None,
+        }
+
+    try:
+        if query.isdigit() and 3 <= len(query) <= 8:
+            try:
+                by_id = client.get_resume_by_id(query)
+                if isinstance(by_id, dict) and by_id.get("id"):
+                    _add_raw_item(by_id)
+            except Exception:
+                pass
+
+        is_mobile_like = query.isdigit() and len(query) >= 4
+        def _extract_items_and_total(r_obj: Any) -> tuple:
+            if not isinstance(r_obj, dict):
+                return [], 0
+            inner = r_obj.get("data") if isinstance(r_obj.get("data"), dict) else r_obj
+            if isinstance(inner, list):
+                return inner, len(inner)
+            items_arr = inner.get("result") or inner.get("items") or inner.get("data") or []
+            tot = int(inner.get("totalCount") or inner.get("total") or len(items_arr) or 0)
+            return (items_arr if isinstance(items_arr, list) else []), tot
+
+        if is_mobile_like:
+            resp = client.list_resumes(page=page, page_size=page_size, status=status, mobile=query)
+            raw_items, total_count = _extract_items_and_total(resp)
+        elif query:
+            resp = client.list_resumes(page=page, page_size=page_size, status=status, name=query)
+            raw_items, total_count = _extract_items_and_total(resp)
+            if not raw_items:
+                resp = client.list_resumes(page=page, page_size=page_size, status=status, title=query)
+                raw_items, total_count = _extract_items_and_total(resp)
+        else:
+            resp = client.list_resumes(page=page, page_size=page_size, status=status)
+            raw_items, total_count = _extract_items_and_total(resp)
+
+        for item in raw_items:
+            if isinstance(item, dict):
+                _add_raw_item(item)
+
+        items_list = list(results_map.values())
+        return {
+            "items": items_list,
+            "total": max(total_count, len(items_list)),
+            "page": page,
+            "page_size": page_size,
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"خطا در جستجوی زنده پورتال: {exc}")
+
+
+@app.post("/api/portal/fetch-one/{cv_id}")
+def portal_fetch_single_resume(cv_id: str, db: Session = Depends(get_db)):
+    """Immediately fetches full 6-endpoint bundle for a single CV ID from live portal and stores in SQLite."""
+    from backend.config import BASE_URL, PDFS_DIR
+    from backend.rpa.cv_parser import build_canonical_resume, parse_candidate_fields
+    from backend.schemas.canonical import LocalPipelineStatus, SiteResumeStatus
+    import fitz
+
+    cv_id_str = str(cv_id).strip()
+    client = IranOilJobApiClient()
+    try:
+        bundle = client.fetch_full_resume_bundle(cv_id_str)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"خطا در دریافت رزومه #{cv_id_str} از سایت: {exc}")
+
+    if not (bundle.get("resume_get_by_id") or {}).get("id"):
+        raise HTTPException(status_code=404, detail=f"رزومه #{cv_id_str} در سایت یافت نشد.")
+
+    canonical = build_canonical_resume(bundle)
+    parsed_ui = parse_candidate_fields(bundle)
+    applicant_name = canonical.identity.full_name or f"کارجو #{cv_id_str}"
+    if canonical.career.occupation_title:
+        applicant_name = f"{applicant_name} ({canonical.career.occupation_title})"
+
+    has_personal_cv = len(canonical.attachments) > 0
+    personal_pdf_path = None
+    personal_filename = None
+    oiljob_pdf_path = None
+    PDFS_DIR.mkdir(parents=True, exist_ok=True)
+    if has_personal_cv:
+        att = canonical.attachments[0]
+        personal_filename = att.original_file_name or "personal_cv.pdf"
+        if att.id is not None:
+            try:
+                raw_bytes = client.download_attachment(att.id, resume_id=cv_id_str)
+                if raw_bytes and len(raw_bytes) > 200:
+                    ext = os.path.splitext(personal_filename)[1].lower() or ".pdf"
+                    p_path = PDFS_DIR / f"{cv_id_str}_personal{ext}"
+                    p_path.write_bytes(raw_bytes)
+                    personal_pdf_path = str(p_path)
+            except Exception:
+                pass
+    try:
+        rep_bytes = client.download_system_report(cv_id_str)
+        if rep_bytes and len(rep_bytes) > 500:
+            o_path = PDFS_DIR / f"{cv_id_str}_oiljob.pdf"
+            o_path.write_bytes(rep_bytes)
+            oiljob_pdf_path = str(o_path)
+    except Exception:
+        pass
+
+    primary_pdf_path = personal_pdf_path if (has_personal_cv and personal_pdf_path) else oiljob_pdf_path
+    is_valid_pdf = False
+    if primary_pdf_path and os.path.exists(primary_pdf_path) and primary_pdf_path.lower().endswith(".pdf"):
+        try:
+            doc = fitz.open(primary_pdf_path)
+            is_valid_pdf = len(doc) > 0
+            doc.close()
+        except Exception:
+            is_valid_pdf = False
+
+    rec = CvRecordRepo.upsert_from_site_sync(
+        db=db,
+        cv_id=cv_id_str,
+        source_url=f"{BASE_URL}/admin/job-management/cv/{cv_id_str}",
+        site_status=canonical.meta.site_status or SiteResumeStatus.NOT_REVIEWED,
+        canonical_dict=canonical.model_dump(),
+        raw_bundle_dict=bundle,
+        applicant_name=applicant_name,
+        job_seeker_id=canonical.meta.job_seeker_id,
+        has_personal_cv=has_personal_cv,
+        personal_pdf_path=personal_pdf_path,
+        oiljob_pdf_path=oiljob_pdf_path,
+        personal_filename=personal_filename,
+        file_path=primary_pdf_path,
+        is_valid_pdf=is_valid_pdf,
+        desired_pipeline_status=LocalPipelineStatus.SYNCED.value,
+    )
+    if rec.local_pipeline_status not in ("READY_FOR_REVIEW", "APPROVED_BY_OPERATOR", "COMPLETED"):
+        initial_mappings = []
+        for fld in parsed_ui["fields"]:
+            is_passthrough = bool(fld.get("read_only_passthrough"))
+            cmp_state = "READ_ONLY_PASSTHROUGH" if is_passthrough else ("WAITING_AI" if has_personal_cv else "KEEP_SITE")
+            initial_mappings.append({
+                "field_key": fld["key"],
+                "field_label_fa": fld["label_fa"],
+                "category": fld["category"],
+                "dom_selector": f"input[name='{fld['key']}']",
+                "field_type": "text",
+                "site_original_value": fld["value"],
+                "pdf_extracted_value": None,
+                "pdf_confidence": 0.0,
+                "pdf_evidence_quote": "",
+                "comparison_state": cmp_state,
+                "final_approved_value": fld["value"] if is_passthrough else None,
+            })
+        CvFieldMappingRepo.save_mappings(db, cv_id_str, initial_mappings)
+
+    return {"status": "ok", "cv_id": cv_id_str, "applicant_name": applicant_name}
+
+
+@app.post("/api/cvs/{cv_id}/delete-photo")
+def manual_delete_profile_photo(cv_id: str, req: InjectRequest, db: Session = Depends(get_db)):
+    """Explicit operator two-step confirmed photo deletion (clears profileImageUrl on PUT /JobSeeker)."""
+    cv_id_str = str(cv_id)
+    rec = CvRecordRepo.get(db, cv_id_str)
+    if not rec:
+        raise HTTPException(status_code=404, detail=f"رزومه #{cv_id_str} یافت نشد.")
+
+    is_dry = SystemConfigRepo.is_dry_run(db) if req.dry_run is None else bool(req.dry_run)
+    if not is_dry:
+        try:
+            check_can_mutate(cv_id_str, db=db, require_operator_approval=False, allow_rollback=False)
+        except (SandboxSecurityError, BackupMissingError, OperatorApprovalMissingError) as exc:
+            raise HTTPException(status_code=403, detail=str(exc))
+
+    approved = json.loads(rec.operator_approved_payload_json) if rec.operator_approved_payload_json else {"fields": {}}
+    if isinstance(approved, dict) and isinstance(approved.get("fields"), dict):
+        approved["fields"]["profileImageUrl"] = None
+        approved["fields"]["manual_photo_delete_confirmed"] = True
+    else:
+        approved = {"fields": {"profileImageUrl": None, "manual_photo_delete_confirmed": True}}
+
+    CvRecordRepo.mark_operator_approved(db, cv_id=cv_id_str, approved_payload=approved)
+    return CvWriter.apply_approved_changes(cv_id=cv_id_str, dry_run=is_dry)
+
+
 @app.post("/api/sync/unreviewed")
 def sync_unreviewed_resumes(
     limit: int = 25,

@@ -194,17 +194,47 @@ def build_write_payloads_from_state(
     pos_id = ov.get("jobPositionTypeRefId", canonical.career.job_position_type_ref_id)
     domain_activity = ov.get("domainActivity", canonical.career.domain_activity)
 
-    # Feature-Flagged HAR fields (G02.5 safety)
+    # Feature-Flagged HAR fields + explicit operator manual confirmation
     is_oil_tag = (
         bool(ov.get("isOilTag", canonical.career.is_oil_tag))
-        if ENABLE_LIVE_OIL_TAG_WRITE
+        if (ENABLE_LIVE_OIL_TAG_WRITE or ov.get("manual_oil_tag_confirmed") is True)
         else bool(canonical.career.is_oil_tag)
     )
     profile_image_url = (
         ov.get("profileImageUrl", canonical.identity.profile_image_url)
-        if ENABLE_LIVE_PHOTO_DELETE
+        if (ENABLE_LIVE_PHOTO_DELETE or ov.get("manual_photo_delete_confirmed") is True)
         else canonical.identity.profile_image_url
     )
+
+    # Extra manual form fields: requestedWage, canWorkOutsideHomeTown, birthdate, linkedinAddress
+    raw_req_wage = ov.get("requestedWage")
+    if raw_req_wage is not None and str(raw_req_wage).strip() != "":
+        try:
+            req_wage = float(raw_req_wage)
+        except (TypeError, ValueError):
+            req_wage = canonical.career.requested_wage if canonical.career.requested_wage is not None else 0
+    else:
+        req_wage = canonical.career.requested_wage if canonical.career.requested_wage is not None else 0
+
+    can_work_outside = (
+        bool(ov["canWorkOutsideHomeTown"])
+        if "canWorkOutsideHomeTown" in ov and ov["canWorkOutsideHomeTown"] is not None
+        else canonical.identity.can_work_outside_home_town
+    )
+
+    raw_bdate = ov.get("birthdate")
+    if raw_bdate and isinstance(raw_bdate, str):
+        bdate_clean = raw_bdate.strip().replace("/", "-")
+        if len(bdate_clean) == 10 and bdate_clean[:4].isdigit() and int(bdate_clean[:4]) < 1500:
+            parts = bdate_clean.split("-")
+            if len(parts) == 3:
+                raw_bdate = _shamsi_to_iso(int(parts[0]), int(parts[1]), int(parts[2])) or canonical.identity.birthdate
+        elif len(bdate_clean) == 10 and "T" not in bdate_clean:
+            raw_bdate = f"{bdate_clean}T07:30:00"
+    else:
+        raw_bdate = canonical.identity.birthdate
+
+    linkedin_val = ov.get("linkedinAddress") if "linkedinAddress" in ov else ov.get("linkedin", canonical.identity.linkedin_address)
 
     # Contact (email & mobile)
     new_email = ov.get("email") or canonical.contact.email
@@ -222,7 +252,7 @@ def build_write_payloads_from_state(
         resumeId=str(resume_id_int),
         title=canonical.career.title,
         lastWage=canonical.career.last_wage if canonical.career.last_wage is not None else 0,
-        requestedWage=canonical.career.requested_wage if canonical.career.requested_wage is not None else 0,
+        requestedWage=req_wage,
         jobSeekerStatus=canonical.identity.job_seeker_status,
         occupationId=occ_id,
         occupationTitle=occ_title,
@@ -235,6 +265,7 @@ def build_write_payloads_from_state(
         stateId=state_id,
         domainActivity=domain_activity,
         isOilTag=is_oil_tag,
+        canWorkOutsideHomeTown=can_work_outside,
     )
 
     raw_exp_years = ov.get("sumOfExperienceYear")
@@ -262,11 +293,11 @@ def build_write_payloads_from_state(
         firstName=ov.get("firstName") or canonical.identity.first_name,
         lastName=ov.get("lastName") or canonical.identity.last_name,
         englishName=ov.get("englishName") or canonical.identity.english_name,
-        birthdate=canonical.identity.birthdate,
+        birthdate=raw_bdate,
         nationalCode=ov.get("nationalCode") or canonical.identity.national_code,
         militaryServiceStatus=_int_override("militaryServiceStatus", canonical.identity.military_service_status),
         sumOfExperienceYear=sum_exp_int,
-        linkedinAddress=ov.get("linkedin") or canonical.identity.linkedin_address,
+        linkedinAddress=linkedin_val,
         domainActivity=domain_activity,
         gender=_int_override("gender", canonical.identity.gender),
         maritalStatus=_int_override("maritalStatus", canonical.identity.marital_status),
@@ -561,6 +592,49 @@ def build_write_payloads_from_state(
         })
     delete_course_ids = [int(x) for x in (ov.get("delete_course_document_ids") or []) if str(x).isdigit()]
 
+    # 7. LanguageSkill (POST /LanguageSkill & PUT /LanguageSkill)
+    post_languages: Optional[Dict[str, Any]] = None
+    new_langs = ov.get("new_language_skills") or []
+    if new_langs and job_seeker_id_int:
+        lang_items = []
+        for lg in new_langs:
+            if not isinstance(lg, dict) or not str(lg.get("language") or "").strip():
+                continue
+            lvl_score = float(lg.get("score") or 50)
+            lang_items.append({
+                "jobSeekerId": job_seeker_id_int,
+                "language": str(lg["language"]).strip(),
+                "overall": str(lg.get("overall") or "متوسط").strip(),
+                "reading": float(lg.get("reading", lvl_score)),
+                "speaking": float(lg.get("speaking", lvl_score)),
+                "listening": float(lg.get("listening", lvl_score)),
+                "writing": float(lg.get("writing", lvl_score)),
+            })
+        if lang_items:
+            post_languages = {"languageSkills": lang_items}
+
+    put_languages: Optional[Dict[str, Any]] = None
+    upd_langs = ov.get("update_language_skills")
+    if isinstance(upd_langs, list) and job_seeker_id_int:
+        upd_items = []
+        for lg in upd_langs:
+            if not isinstance(lg, dict) or not str(lg.get("language") or "").strip():
+                continue
+            lvl_score = float(lg.get("score") or 50)
+            item_d: Dict[str, Any] = {
+                "jobSeekerId": job_seeker_id_int,
+                "language": str(lg["language"]).strip(),
+                "overall": str(lg.get("overall") or "متوسط").strip(),
+                "reading": float(lg.get("reading", lvl_score)),
+                "speaking": float(lg.get("speaking", lvl_score)),
+                "listening": float(lg.get("listening", lvl_score)),
+                "writing": float(lg.get("writing", lvl_score)),
+            }
+            if lg.get("id"):
+                item_d["id"] = int(lg["id"])
+            upd_items.append(item_d)
+        put_languages = {"languageSkills": upd_items}
+
     return {
         "put_resume": put_resume.model_dump(),
         "put_job_seeker": put_job_seeker.model_dump(),
@@ -576,6 +650,8 @@ def build_write_payloads_from_state(
         "delete_educational_record_ids": delete_edu_ids,
         "put_course_documents": put_courses,
         "delete_course_document_ids": delete_course_ids,
+        "post_language_skills": post_languages,
+        "put_language_skills": put_languages,
     }
 
 
@@ -727,6 +803,12 @@ class CvWriter:
                     client.put_course_document(crs_upd, resume_id=cv_id_str)
                 for crs_del_id in payloads.get("delete_course_document_ids") or []:
                     client.delete_course_document(crs_del_id, resume_id=cv_id_str)
+
+                # Step 4d: LanguageSkill POST & PUT
+                if payloads.get("post_language_skills"):
+                    client.post_language_skill(payloads["post_language_skills"], resume_id=cv_id_str)
+                if payloads.get("put_language_skills") is not None:
+                    client.put_language_skill(payloads["put_language_skills"], resume_id=cv_id_str)
 
                 # Step 5: Optional ChangeStatus
                 if change_status_to is not None:

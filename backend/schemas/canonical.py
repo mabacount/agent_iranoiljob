@@ -550,6 +550,7 @@ class PutResumePayload(BaseModel):
     stateId: Optional[int] = None
     domainActivity: Optional[str] = None
     isOilTag: bool = False
+    canWorkOutsideHomeTown: Optional[bool] = None
 
 
 class PutJobSeekerPayload(BaseModel):

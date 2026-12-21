@@ -210,9 +210,18 @@
             <!-- Left Sidebar: Filters & CV List -->
             <aside class="w-80 bg-white border-l border-slate-200 flex flex-col shrink-0">
                 <div class="p-3 border-b border-slate-200 space-y-2 bg-slate-50">
-                    <input id="cvSearchInput" type="text" placeholder="جستجو بر اساس نام، شناسه یا عنوان شغلی..."
+                    <input id="cvSearchInput" type="text" placeholder="فیلتر سریع لیست فعلی..."
                            oninput="renderCvList()"
                            class="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500">
+                    <div class="relative">
+                        <div class="flex gap-1">
+                            <input id="portalGlobalSearchInput" type="text" placeholder="🌐 جستجوی زنده در کل سایت (نام/موبایل/شناسه)..."
+                                   onkeydown="if(event.key==='Enter'){event.preventDefault();runPortalGlobalSearch();}"
+                                   class="flex-1 px-2.5 py-1.5 text-[11px] bg-white border border-indigo-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <button type="button" onclick="runPortalGlobalSearch()" class="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[11px] font-bold shrink-0">جستجو</button>
+                        </div>
+                        <div id="portalSearchResults" class="hidden absolute z-40 left-0 right-0 mt-1 max-h-64 overflow-y-auto bg-white border border-indigo-300 rounded-xl shadow-xl divide-y divide-slate-100"></div>
+                    </div>
                     <div class="grid grid-cols-2 gap-1.5">
                         <select id="filterSiteStatus" onchange="onSiteStatusFilterChange(this.value)" class="px-2 py-1.5 text-[11px] bg-white border border-slate-300 rounded-lg">
                             <option value="">همه ۶ وضعیت سایت</option>
@@ -279,6 +288,11 @@
 
                 <div id="cvListContainer" class="flex-1 overflow-y-auto divide-y divide-slate-100">
                     <div class="p-6 text-center text-xs text-slate-400">در حال بارگذاری لیست رزومه‌ها...</div>
+                </div>
+                <div class="p-2 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+                    <button id="btnLoadMorePortalPage" onclick="loadMorePortalPage()" class="w-full py-1.5 px-3 bg-white hover:bg-indigo-50 border border-indigo-300 text-indigo-800 rounded-lg text-[11px] font-bold transition">
+                        📄 صفحه بعد / بارگذاری ۲۵ رزومه بعدی
+                    </button>
                 </div>
             </aside>
 
@@ -1519,6 +1533,31 @@ function renderCvDetail(detail, resetState = true) {
                     <label class="block text-[11px] font-bold text-slate-600 mb-1">نظام وظیفه (militaryServiceStatus)</label>
                     <select id="mfMilitaryStatus" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">${_militaryOptionsHtml(ident.military_service_status)}</select>
                 </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">تاریخ تولد (birthdate - میلادی یا شمسی)</label>
+                    <input id="mfBirthdate" type="text" value="${escapeHtml((ident.birthdate || '').slice(0, 10))}" placeholder="1994-05-20 یا 1373-02-30" class="w-full px-3 py-2 border border-slate-300 rounded-lg mono">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">لینکدین (linkedinAddress)</label>
+                    <input id="mfLinkedin" type="text" value="${escapeHtml(ident.linkedin_address || '')}" placeholder="https://linkedin.com/in/..." class="w-full px-3 py-2 border border-slate-300 rounded-lg mono">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">حقوق درخواستی (requestedWage - تومان)</label>
+                    <input id="mfRequestedWage" type="number" min="0" value="${escapeHtml(career.requested_wage ?? 0)}" class="w-full px-3 py-2 border border-slate-300 rounded-lg mono">
+                </div>
+            </div>
+            <div class="flex items-center justify-between flex-wrap gap-3 pt-2 border-t border-slate-100">
+                <div class="flex items-center gap-4 flex-wrap">
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer text-[11px] font-bold text-slate-700">
+                        <input id="mfCanWorkOutside" type="checkbox" ${ident.can_work_outside_home_town ? 'checked' : ''} class="w-4 h-4 text-teal-600 rounded">
+                        <span>امکان کار خارج از شهر محل سکونت</span>
+                    </label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer text-[11px] font-bold text-amber-800 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">
+                        <input id="mfIsOilTag" type="checkbox" ${career.is_oil_tag ? 'checked' : ''} class="w-4 h-4 text-amber-600 rounded">
+                        <span>🛢️ تیک نفتی (کنترل دستی صریح اپراتور)</span>
+                    </label>
+                </div>
+                ${ident.profile_image_url ? `<button type="button" onclick="confirmDeleteProfilePhoto('${escapeHtml(s.cv_id)}')" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-[11px] font-bold">🗑️ حذف عکس پروفایل (تایید دومرحله‌ای)</button>` : ''}
             </div>
 
             <!-- Section 2: Live Site Lookups — Occupations (1st & 2nd), Positions, State & City, Experience & Status -->
@@ -1587,6 +1626,22 @@ function renderCvDetail(detail, resetState = true) {
                 </div>
                 <div class="flex flex-wrap gap-1.5">${existingSkillsHtml}</div>
                 <div id="manualSkillRows" class="grid grid-cols-1 md:grid-cols-2 gap-2"></div>
+            </div>
+
+            <!-- Section 2c: Language Skills Management (CRUD) -->
+            <div class="pt-3 border-t border-slate-100 space-y-2.5">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <div class="font-bold text-slate-800">مهارت‌های زبان خارجی (LanguageSkill)</div>
+                    <button type="button" onclick="addManualLangRow()" class="px-2.5 py-1 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-[11px] font-bold">+ زبان جدید</button>
+                </div>
+                <div class="flex flex-wrap gap-1.5" id="existingLangsContainer">${(canonical.language_skills || []).map(lg => `
+                    <span class="existing-lang-chip inline-flex items-center gap-1.5 px-2.5 py-1 bg-sky-50 border border-sky-200 text-sky-900 rounded-lg text-[11px] font-bold"
+                          data-id="${escapeHtml(String(lg.id || ''))}" data-language="${escapeHtml(lg.language || '')}" data-overall="${escapeHtml(lg.overall || 'متوسط')}" data-deleted="false">
+                        <span class="existing-row-label">${escapeHtml(lg.language || '—')} (${escapeHtml(lg.overall || '—')})</span>
+                        <button type="button" onclick="toggleDeleteExistingLang(this)" class="text-rose-600 hover:text-rose-800 font-black" title="حذف زبان">✕</button>
+                    </span>
+                `).join('') || '<span class="text-slate-400 text-[11px]">زبانی در سایت ثبت نشده است.</span>'}</div>
+                <div id="manualLangRows" class="grid grid-cols-1 md:grid-cols-2 gap-2"></div>
             </div>
 
             <!-- Section 3: Large Clean Biography Editor -->
@@ -1858,6 +1913,132 @@ async function initManualFormLookups(detail) {
     if (document.getElementById('manualEduRows') && !document.getElementById('manualEduRows').children.length) addManualEduRow();
     if (document.getElementById('manualCourseRows') && !document.getElementById('manualCourseRows').children.length) addManualCourseRow();
     if (document.getElementById('manualSkillRows') && !document.getElementById('manualSkillRows').children.length) addManualSkillRow();
+    if (document.getElementById('manualLangRows') && !document.getElementById('manualLangRows').children.length) addManualLangRow();
+}
+
+let gPortalPage = 1;
+
+async function runPortalGlobalSearch() {
+    const q = (document.getElementById('portalGlobalSearchInput')?.value || '').trim();
+    const box = document.getElementById('portalSearchResults');
+    if (!box) return;
+    if (!q) { box.classList.add('hidden'); return; }
+    box.innerHTML = '<div class="p-3 text-[11px] text-indigo-600">🔄 در حال جستجوی زنده در سایت...</div>';
+    box.classList.remove('hidden');
+    try {
+        const st = document.getElementById('filterSiteStatus')?.value || '';
+        const url = `/api/portal/search?q=${encodeURIComponent(q)}${st ? `&status=${encodeURIComponent(st)}` : ''}&page=1&page_size=25`;
+        const data = await apiFetch(url);
+        const items = data.items || [];
+        if (!items.length) {
+            box.innerHTML = '<div class="p-3 text-[11px] text-slate-400">موردی در سایت یافت نشد.</div>';
+            return;
+        }
+        box.innerHTML = items.map(it => `
+            <button type="button" onclick="openPortalSearchResult('${escapeHtml(it.cv_id)}')"
+                    class="w-full text-right p-2.5 hover:bg-indigo-50 flex items-center justify-between gap-2 text-xs">
+                <div class="min-w-0 truncate">
+                    <div class="font-bold text-slate-900 truncate">${escapeHtml(it.applicant_name)}</div>
+                    <div class="text-[10px] text-slate-500 mono">#${escapeHtml(it.cv_id)} ${it.mobile ? `| ${escapeHtml(it.mobile)}` : ''}</div>
+                </div>
+                <span class="badge bg-sky-100 text-sky-800 shrink-0">${escapeHtml(it.site_status_label_fa)}</span>
+            </button>`).join('');
+    } catch (err) {
+        box.innerHTML = `<div class="p-3 text-[11px] text-rose-600">${escapeHtml(err.message)}</div>`;
+    }
+}
+
+async function openPortalSearchResult(cvId) {
+    const box = document.getElementById('portalSearchResults');
+    if (box) box.classList.add('hidden');
+    setActivityState(`⬇️ در حال دریافت رزومه #${cvId} از سایت...`, 'دریافت کامل اطلاعات و پیوست‌ها...', true);
+    try {
+        await apiFetch(`/api/portal/fetch-one/${encodeURIComponent(cvId)}`, { method: 'POST' });
+        await loadCvList();
+        await selectCv(cvId);
+        setActivityState(`✅ رزومه #${cvId} از سایت دریافت و باز شد.`, '', false);
+    } catch (err) {
+        setActivityState(`❌ خطا در دریافت رزومه #${cvId}`, err.message, false);
+        showToast(err.message, true);
+    }
+}
+
+async function loadMorePortalPage() {
+    const btn = document.getElementById('btnLoadMorePortalPage');
+    gPortalPage += 1;
+    if (btn) { btn.disabled = true; btn.innerText = `⏳ در حال بارگذاری صفحه ${gPortalPage}...`; }
+    try {
+        const st = document.getElementById('filterSiteStatus')?.value || '';
+        const data = await apiFetch(`/api/portal/search?page=${gPortalPage}&page_size=25${st ? `&status=${encodeURIComponent(st)}` : ''}`);
+        const items = data.items || [];
+        if (!items.length) {
+            showToast('صفحه دیگری در سایت وجود ندارد.');
+            return;
+        }
+        let fetched = 0;
+        for (const it of items) {
+            if (!it.in_local_db) {
+                try { await apiFetch(`/api/portal/fetch-one/${encodeURIComponent(it.cv_id)}`, { method: 'POST' }); fetched += 1; } catch {}
+            }
+        }
+        await loadCvList();
+        showToast(`صفحه ${gPortalPage} بارگذاری شد (${items.length} رزومه در صفحه، ${fetched} مورد جدید).`);
+    } catch (err) {
+        showToast(`خطا در بارگذاری صفحه ${gPortalPage}: ${err.message}`, true);
+    } finally {
+        if (btn) { btn.disabled = false; btn.innerText = '📄 صفحه بعد / بارگذاری ۲۵ رزومه بعدی'; }
+    }
+}
+
+function toggleDeleteExistingLang(btn) {
+    const chip = btn.closest('.existing-lang-chip');
+    if (!chip) return;
+    const isDel = chip.dataset.deleted === 'true';
+    chip.dataset.deleted = isDel ? 'false' : 'true';
+    const lbl = chip.querySelector('.existing-row-label');
+    if (lbl) lbl.classList.toggle('line-through', !isDel);
+    chip.classList.toggle('bg-rose-100', !isDel);
+    chip.classList.toggle('border-rose-300', !isDel);
+    btn.innerText = !isDel ? '↩' : '✕';
+}
+
+function addManualLangRow() {
+    const box = document.getElementById('manualLangRows');
+    if (!box) return;
+    const rid = ++gManualRowSeq;
+    const div = document.createElement('div');
+    div.className = 'manual-lang-row p-2.5 bg-sky-50/50 border border-sky-200 rounded-xl space-y-1.5';
+    div.innerHTML = `
+        <div class="flex items-center justify-between text-[10px] text-sky-700">
+            <span class="font-bold">زبان جدید #${rid}</span>
+            <button type="button" onclick="this.closest('.manual-lang-row').remove()" class="text-rose-600 hover:underline font-bold">✕ حذف</button>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+            <input type="text" data-field="language" placeholder="مثلاً انگلیسی" class="px-2 py-1.5 border border-sky-300 rounded-lg bg-white text-[11px]">
+            <select data-field="overall" class="px-2 py-1.5 border border-sky-300 rounded-lg bg-white text-[11px]">
+                <option value="مقدماتی">مقدماتی (۲۵)</option>
+                <option value="متوسط" selected>متوسط (۵۰)</option>
+                <option value="پیشرفته">پیشرفته (۷۵)</option>
+                <option value="مسلط / بومی">مسلط / بومی (۱۰۰)</option>
+            </select>
+        </div>
+    `;
+    box.appendChild(div);
+}
+
+async function confirmDeleteProfilePhoto(cvId) {
+    if (!confirm(`آیا مطمئن هستید که می‌خواهید عکس پروفایل رزومه #${cvId} حذف شود؟`)) return;
+    if (!confirm(`تایید نهایی (مرحله ۲ از ۲): این عملیات در حالت زنده عکس پروفایل را روی سایت پاک می‌کند. ادامه می‌دهید؟`)) return;
+    try {
+        const res = await apiFetch(`/api/cvs/${encodeURIComponent(cvId)}/delete-photo`, {
+            method: 'POST',
+            body: JSON.stringify({}),
+        });
+        showToast(res.mode === 'DRY_RUN' ? 'حذف عکس در حالت امن Dry-Run شبیه‌سازی شد.' : 'عکس پروفایل با موفقیت حذف شد.');
+        await selectCv(cvId);
+    } catch (err) {
+        showToast(`خطا در حذف عکس: ${err.message}`, true);
+    }
 }
 
 function toggleInlineEditRow(btn) {
@@ -2149,6 +2330,11 @@ async function saveFullManualForm() {
     const genId = _intOrNull('mfGender');
     const marId = _intOrNull('mfMaritalStatus');
     const milId = _intOrNull('mfMilitaryStatus');
+    const bdateVal = (document.getElementById('mfBirthdate')?.value || '').trim();
+    const linkedinVal = (document.getElementById('mfLinkedin')?.value || '').trim();
+    const reqWageVal = (document.getElementById('mfRequestedWage')?.value || '').trim();
+    const canWorkEl = document.getElementById('mfCanWorkOutside');
+    const oilTagEl = document.getElementById('mfIsOilTag');
     if (occ1Id !== null) approvedFields.occupationId = occ1Id;
     if (occ2Id !== null) approvedFields.secondOccupationId = occ2Id;
     if (pos1Id !== null) approvedFields.jobPositionTypeRefId = pos1Id;
@@ -2158,6 +2344,38 @@ async function saveFullManualForm() {
     if (genId !== null) approvedFields.gender = genId;
     if (marId !== null) approvedFields.maritalStatus = marId;
     if (milId !== null) approvedFields.militaryServiceStatus = milId;
+    if (bdateVal) approvedFields.birthdate = bdateVal;
+    approvedFields.linkedinAddress = linkedinVal || null;
+    if (reqWageVal !== '') approvedFields.requestedWage = parseFloat(reqWageVal) || 0;
+    if (canWorkEl) approvedFields.canWorkOutsideHomeTown = !!canWorkEl.checked;
+    if (oilTagEl && !!oilTagEl.checked !== !!(gSelectedDetail.canonical?.career?.is_oil_tag)) {
+        approvedFields.isOilTag = !!oilTagEl.checked;
+        approvedFields.manual_oil_tag_confirmed = true;
+    }
+
+    // Collect LanguageSkills (new + remaining after delete)
+    const newLangs = [];
+    const _langScoreMap = { 'مقدماتی': 25, 'متوسط': 50, 'پیشرفته': 75, 'مسلط / بومی': 100 };
+    document.querySelectorAll('#manualLangRows .manual-lang-row').forEach(row => {
+        const language = (row.querySelector('[data-field="language"]')?.value || '').trim();
+        if (!language) return;
+        const overall = (row.querySelector('[data-field="overall"]')?.value || 'متوسط').trim();
+        newLangs.push({ language, overall, score: _langScoreMap[overall] || 50 });
+    });
+    if (newLangs.length) approvedFields.new_language_skills = newLangs;
+    const deletedLangs = document.querySelectorAll('.existing-lang-chip[data-deleted="true"]').length;
+    if (deletedLangs > 0) {
+        const keptLangs = [];
+        document.querySelectorAll('.existing-lang-chip[data-deleted="false"]').forEach(el => {
+            keptLangs.push({
+                id: parseInt(el.dataset.id || '0', 10) || undefined,
+                language: el.dataset.language || '',
+                overall: el.dataset.overall || 'متوسط',
+                score: _langScoreMap[el.dataset.overall] || 50,
+            });
+        });
+        approvedFields.update_language_skills = keptLangs;
+    }
 
     // Collect Skills (new + delete)
     const newSkills = [];

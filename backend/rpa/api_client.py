@@ -181,6 +181,10 @@ class IranOilJobApiClient:
         status: Optional[int] = None,
         sort_direction: str = "desc",
         sort_column: str = "Id",
+        name: Optional[str] = None,
+        mobile: Optional[str] = None,
+        title: Optional[str] = None,
+        ignore_is_admin_approved: Optional[bool] = None,
     ) -> Dict[str, Any]:
         params: Dict[str, Any] = {
             "Page": page,
@@ -188,8 +192,16 @@ class IranOilJobApiClient:
             "SortDirection": sort_direction,
             "SortColumn": sort_column,
         }
+        if ignore_is_admin_approved is not None:
+            params["IgnoreIsAdminApprovedParam"] = str(bool(ignore_is_admin_approved)).lower()
         if status is not None:
             params["Status"] = int(status)
+        if name:
+            params["Name"] = str(name).strip()
+        if mobile:
+            params["Mobile"] = str(mobile).strip()
+        if title:
+            params["Title"] = str(title).strip()
         return self._request("GET", "/Resume", params=params) or {}
 
     def get_resume_by_id(self, resume_id: Any) -> Dict[str, Any]:
@@ -483,6 +495,41 @@ class IranOilJobApiClient:
             "DELETE",
             "/JobSeekerSkill",
             params={"Id": int(skill_id)},
+            resume_id=resume_id,
+            expect_empty_ok=True,
+        )
+
+    def get_language_skills(self, job_seeker_id: Any, resume_id: Optional[Any] = None) -> List[Dict[str, Any]]:
+        data = self._request(
+            "GET",
+            "/LanguageSkill",
+            params={"query": str(job_seeker_id)},
+            resume_id=resume_id,
+        )
+        return data if isinstance(data, list) else []
+
+    def post_language_skill(self, payload: Dict[str, Any], resume_id: Any) -> Dict[str, Any]:
+        return self._request(
+            "POST",
+            "/LanguageSkill",
+            json_body=payload,
+            resume_id=resume_id,
+            expect_empty_ok=True,
+        )
+
+    def put_language_skill(self, payload: Dict[str, Any], resume_id: Any) -> Dict[str, Any]:
+        return self._request(
+            "PUT",
+            "/LanguageSkill",
+            json_body=payload,
+            resume_id=resume_id,
+            expect_empty_ok=True,
+        )
+
+    def delete_photo_by_id(self, photo_id: str, resume_id: Any) -> Dict[str, Any]:
+        return self._request(
+            "DELETE",
+            f"/Photo/Delete/{photo_id}",
             resume_id=resume_id,
             expect_empty_ok=True,
         )
