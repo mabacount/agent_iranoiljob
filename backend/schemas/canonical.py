@@ -562,7 +562,7 @@ class PutJobSeekerPayload(BaseModel):
     birthdate: Optional[str] = None
     nationalCode: Optional[str] = None
     militaryServiceStatus: Optional[int] = None
-    sumOfExperienceYear: Optional[float] = 0
+    sumOfExperienceYear: Optional[int] = 0
     linkedinAddress: Optional[str] = None
     domainActivity: Optional[str] = None
     gender: Optional[int] = None

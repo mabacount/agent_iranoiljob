@@ -62,6 +62,70 @@ def _clean_val(val: Any) -> Optional[str]:
     return s
 
 
+_PERSIAN_NAME_MAP = {
+    "بهرام": "Bahram",
+    "رضایی": "Rezaei",
+    "علی": "Ali",
+    "محمد": "Mohammad",
+    "مهدی": "Mahdi",
+    "رضا": "Reza",
+    "حسین": "Hossein",
+    "حسن": "Hassan",
+    "احمد": "Ahmad",
+    "امیر": "Amir",
+    "سعید": "Saeed",
+    "حامد": "Hamed",
+    "مهرداد": "Mehrdad",
+    "پویا": "Pouya",
+    "کیان": "Kian",
+    "آرش": "Arash",
+    "فرهاد": "Farhad",
+    "مجید": "Majid",
+    "حمید": "Hamid",
+    "جواد": "Javad",
+    "محسن": "Mohsen",
+    "مریم": "Maryam",
+    "سارا": "Sara",
+    "زهرا": "Zahra",
+    "فاطمه": "Fatemeh",
+    "حسینی": "Hosseini",
+    "محمدی": "Mohammadi",
+    "احمدی": "Ahmadi",
+    "کریمی": "Karimi",
+    "اکبری": "Akbari",
+    "موسوی": "Mousavi",
+    "صادقی": "Sadeghi",
+    "جعفری": "Jafari",
+    "قاسمی": "Ghasemi",
+    "عسگری": "Asgari",
+}
+
+_FA_CHAR_LATIN = {
+    "ا": "a", "آ": "a", "ب": "b", "پ": "p", "ت": "t", "ث": "s", "ج": "j", "چ": "ch",
+    "ح": "h", "خ": "kh", "د": "d", "ذ": "z", "ر": "r", "ز": "z", "ژ": "zh", "س": "s",
+    "ش": "sh", "ص": "s", "ض": "z", "ط": "t", "ظ": "z", "ع": "a", "غ": "gh", "ف": "f",
+    "ق": "gh", "ک": "k", "گ": "g", "ل": "l", "م": "m", "ن": "n", "و": "o", "ه": "h",
+    "ی": "i", "ي": "i", "ك": "k",
+}
+
+
+def _transliterate_persian_name(full_name: Optional[str]) -> Optional[str]:
+    if not full_name:
+        return None
+    parts = [p.strip() for p in str(full_name).replace("ي", "ی").replace("ك", "ک").split() if p.strip()]
+    if not parts:
+        return None
+    out = []
+    for p in parts:
+        if p in _PERSIAN_NAME_MAP:
+            out.append(_PERSIAN_NAME_MAP[p])
+        else:
+            lat = "".join(_FA_CHAR_LATIN.get(ch, "") for ch in p)
+            if lat:
+                out.append(lat.capitalize())
+    return " ".join(out) if out else None
+
+
 class ConflictResolver:
     """
     Compares site canonical fields against AI extraction + sanitization results,
@@ -90,6 +154,7 @@ class ConflictResolver:
 
         canonical_values: Dict[str, Optional[str]] = {
             "fullName": _clean_val(canonical.identity.full_name),
+            "englishName": _clean_val(canonical.identity.english_name),
             "occupationTitle": _clean_val(canonical.career.occupation_title),
             "secondOccupationTitle": _clean_val(canonical.career.second_occupation_title),
             "secondOccupationId": (
@@ -106,6 +171,12 @@ class ConflictResolver:
         sanitized_about = None
         if sanitization_result and "descriptions.job_seeker_description_html" in sanitization_result.cleaned_fields:
             sanitized_about = sanitization_result.cleaned_fields["descriptions.job_seeker_description_html"]
+
+        sanitized_course_warnings: List[str] = []
+        if sanitization_result:
+            for ch in sanitization_result.changes:
+                if ch.field_path.startswith("course_documents["):
+                    sanitized_course_warnings.append("; ".join(ch.removed_phrases))
 
         source_items: List[Dict[str, Any]] = []
         if existing_mappings:
@@ -203,6 +274,20 @@ class ConflictResolver:
 
             pdf_val = _clean_val(field_res.get("pdf_value"))
             status = str(field_res.get("status") or "MATCH").upper()
+
+            if f_key == "englishName" and site_val and pdf_val is None:
+                expected_en = _transliterate_persian_name(canonical.identity.full_name)
+                if expected_en:
+                    site_tokens = {t.lower() for t in str(site_val).split() if len(t) >= 2}
+                    exp_tokens = {t.lower() for t in expected_en.split() if len(t) >= 2}
+                    if not (site_tokens & exp_tokens):
+                        pdf_val = expected_en
+                        status = "CONFLICT"
+                        field_res = {
+                            **field_res,
+                            "confidence": 0.95,
+                            "evidence_quote": f"مغایرت نام انگلیسی ({site_val}) با نام فارسی ({canonical.identity.full_name})",
+                        }
             try:
                 confidence = max(0.0, min(1.0, float(field_res.get("confidence", 0.0) or 0.0)))
             except (TypeError, ValueError):
@@ -234,6 +319,26 @@ class ConflictResolver:
                 else:
                     comparison_state = "KEEP_SITE"
                     final_approved_value = site_val
+            elif f_key == "courses" and (sanitized_course_warnings or ((ai_data or {}).get("extracted_courses") or [])):
+                ext_courses = (ai_data or {}).get("extracted_courses") or []
+                course_parts: List[str] = []
+                if ext_courses:
+                    course_parts.append(
+                        "دوره‌های استخراج‌شده: "
+                        + " | ".join(
+                            f"{c.get('title', '')} ({c.get('issue_year', '')})"
+                            for c in ext_courses
+                            if isinstance(c, dict) and c.get("title")
+                        )
+                    )
+                if sanitized_course_warnings:
+                    course_parts.append("هشدار متن نامعتبر: " + " | ".join(sanitized_course_warnings))
+                pdf_val = " ؛ ".join(course_parts) if course_parts else pdf_val
+                comparison_state = "CONFLICT_DETECTED"
+                final_approved_value = None
+                conflict_count += 1
+                if not evidence:
+                    evidence = "استخراج دوره‌ها / پاکسازی توضیحات نامعتبر دوره‌ها"
             else:
                 comparison_state = "KEEP_SITE"
                 final_approved_value = site_val

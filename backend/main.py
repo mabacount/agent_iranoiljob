@@ -121,7 +121,7 @@ class ApproveFieldRequest(BaseModel):
 
 
 class OperatorApproveRequest(BaseModel):
-    approved_fields: Dict[str, Optional[str]] = Field(default_factory=dict)
+    approved_fields: Dict[str, Any] = Field(default_factory=dict)
     biography_html: Optional[str] = None
     target_site_status: Optional[int] = None
     operator_note: Optional[str] = None
@@ -305,7 +305,7 @@ def update_config(req: ConfigUpdateRequest, db: Session = Depends(get_db)):
     if req.pilot_mode is not None:
         updates["pilot_mode"] = "true" if req.pilot_mode else "false"
     if req.sandbox_allowed_cv_ids is not None:
-        updates["sandbox_allowed_cv_ids"] = json.dumps([str(x) for x in req.sandbox_allowed_cv_ids])
+        updates["allowed_test_cv_ids"] = json.dumps([str(x).strip() for x in req.sandbox_allowed_cv_ids if str(x).strip()])
     if req.llm_provider is not None:
         updates["llm_provider"] = req.llm_provider.strip().lower()
     if req.ai_endpoint is not None:

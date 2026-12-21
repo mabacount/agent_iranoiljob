@@ -23,8 +23,11 @@ EXTRACTION_SYSTEM_PROMPT = """تو ایجنت هوشمند، دقیق و بی‌
 ۱. اصل عدم جعل مطلق (Strict No-Fabrication): هرگز تاریخ، نام شرکت، مدرک تحصیلی، سابقه کار یا شرح وظایف جدید نساز. اگر فیلدی در متن/تصویر رزومه وجود ندارد، مقدار `null` برگردان و امتیاز اطمینان را `0.0` بگذار.
 ۲. اصل بیوگرافی بدون توهم (Zero-Hallucination Bio): در تولید فیلد `generated_biography_html` (درباره من) صرفاً از حقایق تاییدشده در رزومه (رشته، عنوان شغلی، سال‌های سابقه و مهارت‌های واقعی) استفاده کن و هرگونه ادبیات التماسی، معیشتی یا ادعای فامیلی را حذف کن.
 ۳. حفظ عنوان شغلی دوم: هرگز `secondOccupationId` یا `secondOccupationTitle` را تغییر نده و پاک نکن (در Production 1 عنوان شغلی دوم صرفاً خواندنی است).
-۴. تطبیق دقیق و شفافیت شاهد: برای هر فیلد استخراج‌شده، وضعیت را دقیقاً یکی از سه حالت `"MATCH"`، `"FILL_FROM_PDF"` یا `"CONFLICT"` تعیین کن و نقل‌قول کوتاه شاهد (`evidence_quote`) و شماره صفحه (`page_number`) را ثبت کن.
-۵. خروجی فقط و فقط باید یک آبجکت JSON معتبر مطابق با JSON Schema خواسته‌شده باشد؛ هیچ متن، توضیح یا مارک‌داون خارج از JSON ننویس.
+۴. تطبیق نام انگلیسی و فارسی (`englishName`): نام انگلیسی ثبت‌شده در سایت (`englishName`) را با نام و نام خانوادگی فارسی (`fullName`) و متن رزومه مقایسه کن. اگر نام انگلیسی متعلق به شخص دیگری است یا با نام فارسی مغایرت دارد (مثلاً نام فارسی «بهرام رضایی» ولی نام انگلیسی «Mohammad Mahdi asgari»)، حتماً برای کلید `englishName` در `fields` وضعیت `"CONFLICT"`، مقدار صحیح ترجمه‌شده (مثل `"Bahram Rezaei"`) را در `pdf_value` و دلیل مغایرت را ثبت کن.
+۵. بررسی متون بی‌معنی در دوره‌ها و سوابق: توضیحات دوره‌ها (`course_documents[*].description`) و سوابق شغلی (`job_experiences[*].description`) را بررسی کن؛ اگر متن بی‌معنی یا ناقص مثل `"ر ت"` وجود داشت، در `summary_note_fa` هشدار بده و اصلاح یا حذف آن را پیشنهاد کن.
+۶. استخراج کامل بخش‌های الحاقی: تمام سوابق شغلی جدید (`extracted_experiences`)، مدارک تحصیلی جدید (`extracted_educations`)، دوره‌ها و گواهینامه‌های جدید از تمام صفحات و تصاویر اسکن‌شده (`extracted_courses`) و مهارت‌ها (`extracted_skills`) را دقیقاً استخراج کن.
+۷. تطبیق دقیق و شفافیت شاهد: برای هر فیلد استخراج‌شده، وضعیت را دقیقاً یکی از سه حالت `"MATCH"`، `"FILL_FROM_PDF"` یا `"CONFLICT"` تعیین کن و نقل‌قول کوتاه شاهد (`evidence_quote`) و شماره صفحه (`page_number`) را ثبت کن.
+۸. خروجی فقط و فقط باید یک آبجکت JSON معتبر مطابق با JSON Schema خواسته‌شده باشد؛ هیچ متن، توضیح یا مارک‌داون خارج از JSON ننویس.
 """
 
 PHOTO_MODERATION_SYSTEM_PROMPT = """تو ماژول مستقل بررسی تصویر پروفایل سامانه ایران اویل جاب هستی.
@@ -52,6 +55,7 @@ CV_ANALYSIS_JSON_SCHEMA: Dict[str, Any] = {
         "fields",
         "extracted_experiences",
         "extracted_educations",
+        "extracted_courses",
         "extracted_skills",
     ],
     "properties": {
@@ -109,6 +113,20 @@ CV_ANALYSIS_JSON_SCHEMA: Dict[str, Any] = {
                     "start_year": {"type": ["integer", "null"]},
                     "end_year": {"type": ["integer", "null"]},
                     "is_studying": {"type": "boolean"},
+                },
+            },
+        },
+        "extracted_courses": {
+            "type": "array",
+            "description": "دوره‌ها و گواهینامه‌های آموزشی استخراج‌شده از متن یا تصاویر اسکن‌شده صفحات رزومه",
+            "items": {
+                "type": "object",
+                "additionalProperties": True,
+                "properties": {
+                    "title": {"type": ["string", "null"]},
+                    "organization": {"type": ["string", "null"]},
+                    "issue_year": {"type": ["string", "integer", "null"]},
+                    "description": {"type": ["string", "null"]},
                 },
             },
         },

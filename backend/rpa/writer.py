@@ -70,6 +70,53 @@ from backend.security.sandbox_guard import enforce_edit_sandbox
 from backend.security.system_logger import SystemLogger
 
 
+def _shamsi_to_iso(jy: Optional[int], jm: Optional[int] = 1, jd: Optional[int] = 1) -> Optional[str]:
+    """Converts a Shamsi (Jalali) date to an ISO-8601 DateTime string for the .NET API."""
+    if not jy:
+        return None
+    try:
+        jy_i = int(jy)
+        jm_i = max(1, min(12, int(jm or 1)))
+        jd_i = max(1, min(31, int(jd or 1)))
+        gy = jy_i + 621
+        if jy_i > 979:
+            jy_adj = jy_i - 979
+            gy = 1600
+        else:
+            jy_adj = jy_i
+            gy = 621
+        days = (365 * jy_adj) + ((jy_adj // 33) * 8) + (((jy_adj % 33) + 3) // 4) + 78 + jd_i
+        if jm_i < 7:
+            days += (jm_i - 1) * 31
+        else:
+            days += ((jm_i - 7) * 30) + 186
+        gy += 400 * (days // 146097)
+        days %= 146097
+        if days > 36524:
+            days -= 1
+            gy += 100 * (days // 36524)
+            days %= 36524
+            if days >= 365:
+                days += 1
+        gy += 4 * (days // 1461)
+        days %= 1461
+        if days > 365:
+            gy += (days - 1) // 365
+            days = (days - 1) % 365
+        gd = days + 1
+        leap = (gy % 4 == 0 and gy % 100 != 0) or (gy % 400 == 0)
+        sal_a = [0, 31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+        gm = 0
+        for gm_idx in range(1, 13):
+            if gd <= sal_a[gm_idx]:
+                gm = gm_idx
+                break
+            gd -= sal_a[gm_idx]
+        return f"{gy:04d}-{gm:02d}-{gd:02d}T12:00:00"
+    except Exception:
+        return None
+
+
 def _iso_to_shamsi_parts(iso_str: Optional[str]) -> Tuple[Optional[int], Optional[int], Optional[int]]:
     """Converts ISO date string (`YYYY-MM-DD...`) to Shamsi (year, month, day)."""
     if not iso_str or jdatetime is None:
@@ -178,6 +225,16 @@ def build_write_payloads_from_state(
         isOilTag=is_oil_tag,
     )
 
+    raw_exp_years = ov.get("sumOfExperienceYear")
+    if raw_exp_years is None:
+        raw_exp_years = ov.get("experience_years")
+    if raw_exp_years is None:
+        raw_exp_years = canonical.career.sum_of_experience_year or 0
+    try:
+        sum_exp_int = int(round(float(raw_exp_years)))
+    except (TypeError, ValueError):
+        sum_exp_int = int(round(float(canonical.career.sum_of_experience_year or 0)))
+
     # 2. PUT /JobSeeker
     put_job_seeker = PutJobSeekerPayload(
         id=job_seeker_id_int,
@@ -187,7 +244,7 @@ def build_write_payloads_from_state(
         birthdate=canonical.identity.birthdate,
         nationalCode=ov.get("nationalCode") or canonical.identity.national_code,
         militaryServiceStatus=canonical.identity.military_service_status,
-        sumOfExperienceYear=canonical.career.sum_of_experience_year or 0,
+        sumOfExperienceYear=sum_exp_int,
         linkedinAddress=ov.get("linkedin") or canonical.identity.linkedin_address,
         domainActivity=domain_activity,
         gender=canonical.identity.gender,
@@ -233,25 +290,48 @@ def build_write_payloads_from_state(
     for ex in ov.get("new_job_experiences") or []:
         sy, sm, sd = _iso_to_shamsi_parts(ex.get("startDate"))
         ey, em, ed = _iso_to_shamsi_parts(ex.get("endDate"))
+        s_year = ex.get("startYear") or sy
+        s_month = ex.get("startMonth") or sm or 1
+        s_day = ex.get("startDay") or sd or 1
+        e_year = ex.get("endYear") or ey
+        e_month = ex.get("endMonth") or em or 1
+        e_day = ex.get("endDay") or ed or 1
+        start_iso = ex.get("startDate") or _shamsi_to_iso(s_year, s_month, s_day)
+        end_iso = ex.get("endDate") or (_shamsi_to_iso(e_year, e_month, e_day) if e_year else None)
+        pos_ref_id = ex.get("jobPositionTypeRefId")
+        if not pos_ref_id and ex.get("position_title"):
+            pos_ref_id = lookups.resolve_position_type(ex.get("position_title"))
         post_experiences.append(
             PostJobExperiencePayload(
                 resumeId=str(resume_id_int),
                 title=str(ex.get("title") or "").strip(),
-                jobPositionTypeRefId=ex.get("jobPositionTypeRefId") or 45,
-                startDate=ex.get("startDate"),
-                endDate=ex.get("endDate"),
+                jobPositionTypeRefId=int(pos_ref_id) if pos_ref_id else 45,
+                startDate=start_iso,
+                endDate=end_iso,
                 fieldOfActivity=str(ex.get("fieldOfActivity") or "10"),
-                startDay=ex.get("startDay") or sd,
-                startMonth=ex.get("startMonth") or sm,
-                startYear=ex.get("startYear") or sy,
-                endDay=ex.get("endDay") or ed,
-                endMonth=ex.get("endMonth") or em,
-                endYear=ex.get("endYear") or ey,
+                startDay=s_day,
+                startMonth=s_month,
+                startYear=s_year,
+                endDay=e_day if e_year else None,
+                endMonth=e_month if e_year else None,
+                endYear=e_year,
                 description=ex.get("description") or "",
                 location=ex.get("location") or "",
                 isWorking=bool(ex.get("isWorking", False)),
             ).model_dump()
         )
+
+    _DEGREE_LEVEL_MAP = {
+        "دیپلم": 30,
+        "فوق دیپلم": 40,
+        "کاردانی": 40,
+        "کارشناسی": 50,
+        "لیسانس": 50,
+        "کارشناسی ارشد": 60,
+        "فوق لیسانس": 60,
+        "دکتری": 70,
+        "دکترا": 70,
+    }
 
     post_educations: Optional[Dict[str, Any]] = None
     new_edus = ov.get("new_educational_records") or []
@@ -260,26 +340,66 @@ def build_write_payloads_from_state(
         for ed in new_edus:
             sy, sm, sd = _iso_to_shamsi_parts(ed.get("startDate"))
             ey, em, ed_day = _iso_to_shamsi_parts(ed.get("endDate"))
+
+            uni_id = ed.get("universityRefId")
+            uni_title = ed.get("universityRefTitle") or ed.get("university_title")
+            if not uni_id and uni_title:
+                uni_matches = lookups.search_universities(str(uni_title))
+                if uni_matches:
+                    uni_id = uni_matches[0].get("id")
+                    uni_title = uni_matches[0].get("title") or uni_title
+
+            major_id = ed.get("majorsrefId")
+            major_title = ed.get("majorsrefTitle") or ed.get("major_title")
+            if not major_id and major_title:
+                major_match = lookups.resolve_major(str(major_title))
+                if not major_match and getattr(lookups, "api_client", None):
+                    all_majors = lookups._fetch_or_cache("majors", lookups.api_client.get_majors, False)
+                    m_q = str(major_title).strip()
+                    candidates = [m for m in all_majors if m_q in (m.get("title") or "")]
+                    if candidates:
+                        major_match = sorted(candidates, key=lambda x: len(x.get("title") or ""))[0]
+                if major_match:
+                    major_id = major_match.get("id")
+                    major_title = major_match.get("title") or major_title
+
+            s_year_ed = ed.get("startYear") or sy
+            s_month_ed = ed.get("startMonth") or sm or 1
+            s_day_ed = ed.get("startDay") or sd or 1
+            e_year_ed = ed.get("endYear") or ey
+            e_month_ed = ed.get("endMonth") or em or 1
+            e_day_ed = ed.get("endDay") or ed_day or 1
+            start_iso_ed = ed.get("startDate") or _shamsi_to_iso(s_year_ed, s_month_ed, s_day_ed)
+            end_iso_ed = ed.get("endDate") or (_shamsi_to_iso(e_year_ed, e_month_ed, e_day_ed) if e_year_ed else None)
+
+            edu_level = ed.get("educationLevel")
+            if edu_level is None and ed.get("degree_title"):
+                deg_str = str(ed.get("degree_title")).strip()
+                for k_deg, v_deg in _DEGREE_LEVEL_MAP.items():
+                    if k_deg in deg_str:
+                        edu_level = v_deg
+                        break
+
             edu_items_payload.append(
                 PostEducationalRecordItem(
                     id=0,
-                    title=ed.get("title"),
+                    title=ed.get("title") or uni_title,
                     grade=ed.get("grade") or 0,
-                    startDay=ed.get("startDay") or sd,
-                    startMonth=ed.get("startMonth") or sm,
-                    startYear=ed.get("startYear") or sy,
-                    endDay=ed.get("endDay") or ed_day,
-                    endMonth=ed.get("endMonth") or em,
-                    endYear=ed.get("endYear") or ey,
-                    educationLevel=ed.get("educationLevel"),
+                    startDay=s_day_ed,
+                    startMonth=s_month_ed,
+                    startYear=s_year_ed,
+                    endDay=e_day_ed if e_year_ed else None,
+                    endMonth=e_month_ed if e_year_ed else None,
+                    endYear=e_year_ed,
+                    educationLevel=edu_level or 50,
                     universityLevel=ed.get("universityLevel") or 10,
-                    universityRefId=ed.get("universityRefId"),
-                    universityRefTitle=ed.get("universityRefTitle"),
-                    majorsrefId=ed.get("majorsrefId"),
-                    majorsrefTitle=ed.get("majorsrefTitle"),
+                    universityRefId=uni_id,
+                    universityRefTitle=uni_title,
+                    majorsrefId=major_id,
+                    majorsrefTitle=major_title,
                     description=ed.get("description") or "",
-                    startDate=ed.get("startDate"),
-                    endDate=ed.get("endDate"),
+                    startDate=start_iso_ed,
+                    endDate=end_iso_ed,
                 )
             )
         post_educations = PostEducationalRecordPayload(
@@ -343,11 +463,17 @@ class CvWriter:
                 raise ValueError(f"رزومه {cv_id_str} در دیتابیس یافت نشد.")
 
             effective_dry_run = SystemConfigRepo.is_dry_run(db) if dry_run is None else bool(dry_run)
-            approved_overrides = (
+            raw_approved = (
                 json.loads(rec.operator_approved_payload_json)
                 if rec.operator_approved_payload_json
                 else {}
             )
+            if isinstance(raw_approved, dict) and isinstance(raw_approved.get("fields"), dict):
+                approved_overrides = {**raw_approved["fields"]}
+                if "biography_html" in raw_approved and raw_approved["biography_html"]:
+                    approved_overrides["biography_html"] = raw_approved["biography_html"]
+            else:
+                approved_overrides = raw_approved if isinstance(raw_approved, dict) else {}
             if rec.biography_draft_html and "biography_html" not in approved_overrides:
                 approved_overrides["biography_html"] = rec.biography_draft_html
 

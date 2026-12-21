@@ -386,6 +386,7 @@ class LmStudioClient:
             "fields": {},
             "extracted_experiences": [],
             "extracted_educations": [],
+            "extracted_courses": [],
             "extracted_skills": [],
             "provider": provider,
             "model_name": model_name,
@@ -455,7 +456,8 @@ class LmStudioClient:
                 temp_img_paths = PdfProcessor.save_base64_pages_to_temp_files(base64_images)
                 paths_listing = "\n".join(f"- {p}" for p in temp_img_paths)
                 vision_attachment_hint = (
-                    f"\n\nتصاویر صفحات PDF رزومه ({len(temp_img_paths)} صفحه) برای بررسی بصری در مسیرهای زیر ذخیره شده‌اند:\n"
+                    f"\n\nتصاویر صفحات PDF رزومه ({len(temp_img_paths)} صفحه) برای بررسی بصری در مسیرهای زیر ذخیره شده‌اند. "
+                    f"حتماً تمام صفحات تصویری (به‌ویژه صفحه دوم برای دوره‌ها و گواهینامه‌های اسکن‌شده) را با ابزار خواندن فایل/تصویر بررسی و استخراج کن:\n"
                     f"{paths_listing}\n"
                 )
 
@@ -795,5 +797,6 @@ class LmStudioClient:
             "fields": normalized_fields,
             "extracted_experiences": parsed.get("extracted_experiences") or [],
             "extracted_educations": parsed.get("extracted_educations") or [],
+            "extracted_courses": parsed.get("extracted_courses") or [],
             "extracted_skills": parsed.get("extracted_skills") or [],
         }

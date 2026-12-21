@@ -49,13 +49,47 @@ def _normalize_persian_chars(text: str) -> str:
     return text.replace("ي", "ی").replace("ك", "ک")
 
 
-def sanitize_single_text(text: Optional[str]) -> Tuple[Optional[str], List[str]]:
+def _is_gibberish_or_junk(text: Optional[str]) -> Optional[str]:
+    """
+    Detects meaningless/gibberish text in course or job descriptions (e.g. 'ر ت', 'aaa', '---', '...').
+    Returns a short reason label if junk, otherwise None.
+    """
+    if not text or not str(text).strip():
+        return None
+    plain = re.sub(r"<[^>]+>", "", _normalize_persian_chars(str(text))).strip()
+    if not plain:
+        return None
+
+    # Punctuation-only or repeated single character (e.g. '...', '---', 'aaa', 'ررر')
+    if re.fullmatch(r"[\W_.\-؟!،؛]+", plain) or len(set(plain.replace(" ", ""))) <= 1 and len(plain.replace(" ", "")) >= 2:
+        return f"[متن بی‌معنی/نامعتبر] {plain[:60]}"
+
+    # Disconnected 1-2 character tokens like 'ر ت' or 'ر تت' or 'ا ب ج'
+    tokens = plain.split()
+    if 1 <= len(tokens) <= 4 and all(len(tok) <= 2 for tok in tokens):
+        if not (len(tokens) == 1 and re.fullmatch(r"[A-Za-z0-9#+]{2}", tokens[0])):
+            return f"[متن بی‌معنی/ناقص] {plain[:60]}"
+
+    # Very short meaningless filler (<= 3 chars, not a known acronym like Ex, AI, IT, C#, QA)
+    if len(plain) <= 3 and not re.fullmatch(r"[A-Za-z0-9#+]{2,3}", plain):
+        return f"[متن بی‌معنی/خیلی کوتاه] {plain[:60]}"
+
+    return None
+
+
+def sanitize_single_text(text: Optional[str], check_gibberish: bool = False) -> Tuple[Optional[str], List[str]]:
     """
     Sanitizes a single free-text field while strictly respecting `Strict No-Fabrication`.
-    If all text was non-professional begging/family claims, returns `(None, removed_phrases)`.
+    If all text was non-professional begging/family claims (or gibberish when `check_gibberish=True`),
+    returns `(None, removed_phrases)`.
     """
     if not text or not str(text).strip():
         return text, []
+
+    if check_gibberish:
+        junk_label = _is_gibberish_or_junk(text)
+        if junk_label:
+            return None, [junk_label]
 
     working = _normalize_persian_chars(str(text))
     removed_phrases: List[str] = []
@@ -104,12 +138,21 @@ class GlobalFreeTextSanitizer:
 
         for idx, exp in enumerate(canonical.job_experiences):
             if exp.description:
-                free_text_targets.append((f"job_experiences[{idx}].description", exp.description))
+                free_text_targets.append((f"job_experiences[{idx}].description", exp.description, True))
 
-        for field_path, orig_val in free_text_targets:
+        for idx, course in enumerate(canonical.course_documents):
+            if course.description:
+                free_text_targets.append((f"course_documents[{idx}].description", course.description, True))
+
+        for item in free_text_targets:
+            if len(item) == 3:
+                field_path, orig_val, chk_junk = item
+            else:
+                field_path, orig_val = item
+                chk_junk = False
             if not orig_val:
                 continue
-            cleaned_val, removed = sanitize_single_text(orig_val)
+            cleaned_val, removed = sanitize_single_text(orig_val, check_gibberish=chk_junk)
             if removed:
                 cleaned_fields[field_path] = cleaned_val
                 changes.append(
