@@ -10,10 +10,11 @@ Strictly implements verified endpoints only — NEVER guesses unverified write e
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 import requests
 
-from backend.config import API_BASE_URL, BASE_URL
+from backend.config import API_BASE_URL, BASE_URL, SESSION_REAUTH_HOURS
 from backend.schemas.canonical import CONTACT_REFERENCE_TYPE_JOBSEEKER
 from backend.security.credential_vault import CredentialVault
 from backend.security.system_logger import SystemLogger
@@ -41,23 +42,100 @@ class IranOilJobApiClient:
         self._session = requests.Session()
 
     # ------------------------------------------------------------------
-    # Authentication & Mandatory HAR Headers
+    # Authentication, Periodic Re-Auth (168h) & Mandatory HAR Headers
     # ------------------------------------------------------------------
-    def get_auth_token(self, force_refresh: bool = False) -> str:
-        if not force_refresh:
-            cached = CredentialVault.get_secret("jwt_token")
-            if cached:
-                return cached
+    @staticmethod
+    def _get_reauth_hours() -> int:
+        try:
+            from backend.database.db import SessionLocal
+            from backend.database.repository import SystemConfigRepo
+            db = SessionLocal()
+            try:
+                raw = SystemConfigRepo.get_value(db, "session_reauth_hours", "")
+                if raw and str(raw).strip().isdigit():
+                    return max(1, int(str(raw).strip()))
+            finally:
+                db.close()
+        except Exception:
+            pass
+        return max(1, int(SESSION_REAUTH_HOURS))
 
-        username, password = CredentialVault.get_credentials()
-        if not username or not password:
-            raise IranOilJobApiError(
-                "اطلاعات احراز هویت ادمین در CredentialVault یافت نشد.", status_code=401
-            )
+    @staticmethod
+    def clear_auth_session() -> None:
+        """Clears JWT token and session timestamp (keeps last_username for UX; never stores password)."""
+        CredentialVault.delete_secret("jwt_token")
+        CredentialVault.delete_secret("session_authenticated_at")
+
+    @classmethod
+    def get_session_status(cls) -> Dict[str, Any]:
+        """Checks if an encrypted JWT session exists and is within SESSION_REAUTH_HOURS."""
+        token = CredentialVault.get_secret("jwt_token")
+        auth_at_raw = CredentialVault.get_secret("session_authenticated_at")
+        last_user = CredentialVault.get_secret("last_username") or ""
+        display_name = CredentialVault.get_secret("operator_display_name") or last_user
+
+        if not token or not auth_at_raw:
+            return {
+                "authenticated": False,
+                "username": last_user,
+                "display_name": display_name,
+                "expires_at": None,
+                "remaining_hours": 0.0,
+                "reason": "NOT_LOGGED_IN",
+            }
+
+        try:
+            auth_dt = datetime.fromisoformat(auth_at_raw)
+            if auth_dt.tzinfo is None:
+                auth_dt = auth_dt.replace(tzinfo=timezone.utc)
+        except Exception:
+            cls.clear_auth_session()
+            return {
+                "authenticated": False,
+                "username": last_user,
+                "display_name": display_name,
+                "expires_at": None,
+                "remaining_hours": 0.0,
+                "reason": "INVALID_SESSION_TIMESTAMP",
+            }
+
+        reauth_hours = cls._get_reauth_hours()
+        expires_dt = auth_dt + timedelta(hours=reauth_hours)
+        now_dt = datetime.now(timezone.utc)
+        remaining = (expires_dt - now_dt).total_seconds() / 3600.0
+
+        if remaining <= 0:
+            cls.clear_auth_session()
+            return {
+                "authenticated": False,
+                "username": last_user,
+                "display_name": display_name,
+                "expires_at": expires_dt.isoformat(),
+                "remaining_hours": 0.0,
+                "reason": "SESSION_EXPIRED",
+            }
+
+        return {
+            "authenticated": True,
+            "username": last_user,
+            "display_name": display_name,
+            "expires_at": expires_dt.isoformat(),
+            "remaining_hours": round(remaining, 2),
+            "reason": "OK",
+        }
+
+    def login_with_credentials(self, username: str, password: str) -> Dict[str, Any]:
+        """
+        Authenticates directly against POST /account/login, verifies identity via GET /account/getCurrentUser,
+        and stores ONLY jwt_token + session_authenticated_at + username/display_name in CredentialVault (NO password).
+        """
+        clean_user = (username or "").strip()
+        if not clean_user or not password:
+            raise IranOilJobApiError("نام کاربری و رمز عبور الزامی است.", status_code=401)
 
         res = self._session.post(
             f"{self.base_url}/account/login",
-            json={"username": username, "password": password},
+            json={"username": clean_user, "password": password},
             headers={
                 "Accept": "application/json, text/plain, */*",
                 "Content-Type": "application/json",
@@ -69,8 +147,8 @@ class IranOilJobApiClient:
         )
         if res.status_code != 200:
             raise IranOilJobApiError(
-                f"ورود به پنل ادمین ناموفق بود: HTTP {res.status_code}",
-                status_code=res.status_code,
+                "نام کاربری یا رمز عبور پنل ایران‌اویل‌جاب نادرست است.",
+                status_code=401,
                 body=res.text[:500],
             )
 
@@ -79,8 +157,50 @@ class IranOilJobApiClient:
         if not token:
             raise IranOilJobApiError("توکن JWT در پاسخ لاگین سرور یافت نشد.", status_code=401)
 
+        # Verify real operator identity via GET /account/getCurrentUser
+        display_name = clean_user
+        try:
+            u_res = self._session.get(
+                f"{self.base_url}/account/getCurrentUser",
+                headers=self._build_headers(token),
+                timeout=self.timeout,
+            )
+            if u_res.status_code == 200 and u_res.text.strip():
+                u_data = u_res.json() or {}
+                fn = (u_data.get("firstName") or "").strip()
+                ln = (u_data.get("lastName") or "").strip()
+                display_name = (f"{fn} {ln}".strip()) or u_data.get("fullName") or u_data.get("userName") or clean_user
+        except Exception:
+            pass
+
+        # Persist ONLY session token, timestamp, and operator identity (NEVER password)
+        CredentialVault.clear_credentials()
         CredentialVault.save_secret("jwt_token", token)
-        return token
+        CredentialVault.save_secret("session_authenticated_at", datetime.now(timezone.utc).isoformat())
+        CredentialVault.save_secret("last_username", clean_user)
+        CredentialVault.save_secret("operator_display_name", display_name)
+
+        return self.get_session_status()
+
+    def get_auth_token(self, force_refresh: bool = False) -> str:
+        if force_refresh:
+            self.clear_auth_session()
+            raise IranOilJobApiError(
+                "نشست شما در سایت منقضی شده است؛ لطفاً مجدداً رمز سایت را وارد کنید.",
+                status_code=401,
+            )
+
+        st = self.get_session_status()
+        if not st.get("authenticated"):
+            raise IranOilJobApiError(
+                "احراز هویت الزامی است؛ لطفاً ابتدا وارد پنل ایران‌اویل‌جاب شوید.",
+                status_code=401,
+            )
+
+        cached = CredentialVault.get_secret("jwt_token")
+        if not cached:
+            raise IranOilJobApiError("توکن نشست یافت نشد.", status_code=401)
+        return cached
 
     def _build_headers(
         self,
@@ -132,22 +252,14 @@ class IranOilJobApiClient:
             timeout=self.timeout,
         )
 
-        # Single automatic token refresh retry on 401
+        # Invalidate session immediately on 401 (never silently re-login with stored password)
         if res.status_code == 401:
-            SystemLogger.warning("توکن JWT منقضی شده است؛ در حال نوسازی خودکار نشست...", module="API_CLIENT")
-            token = self.get_auth_token(force_refresh=True)
-            headers = self._build_headers(
-                token,
-                resume_id=resume_id,
-                is_json_body=(json_body is not None),
-            )
-            res = self._session.request(
-                method=method.upper(),
-                url=url,
-                params=params,
-                json=json_body,
-                headers=headers,
-                timeout=self.timeout,
+            self.clear_auth_session()
+            SystemLogger.warning("نشست JWT در سایت منقضی شد؛ نیاز به ورود مجدد اپراتور.", module="API_CLIENT")
+            raise IranOilJobApiError(
+                "نشست شما منقضی شده است؛ لطفاً مجدداً رمز سایت را وارد کنید.",
+                status_code=401,
+                body=res.text[:500],
             )
 
         if res.status_code != 200:

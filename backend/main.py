@@ -19,9 +19,9 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -58,7 +58,7 @@ from backend.database.repository import (
 from backend.notifications.faraz_sms_client import FarazSmsClient
 from backend.policy.policy_rag import PolicyRagEngine
 from backend.policy.seed_cards import ensure_seed_policies_loaded
-from backend.rpa.api_client import IranOilJobApiClient
+from backend.rpa.api_client import IranOilJobApiClient, IranOilJobApiError
 from backend.rpa.crawler import CvCrawler, PortalSyncManager
 from backend.rpa.writer import CvWriter
 from backend.schemas.canonical import (
@@ -118,6 +118,60 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def enforce_site_auth_middleware(request: Request, call_next):
+    path = request.url.path
+    if (
+        path.startswith("/api/")
+        and not path.startswith("/api/auth/")
+        and path != "/api/health"
+    ):
+        st = IranOilJobApiClient.get_session_status()
+        if not st.get("authenticated"):
+            return JSONResponse(status_code=401, content={"detail": "AUTH_REQUIRED"})
+    return await call_next(request)
+
+
+# ==============================================================================
+# Authentication Gate & Session Management (Wave 11.5)
+# ==============================================================================
+class SiteLoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+@app.get("/api/health")
+def get_health():
+    return {"status": "ok"}
+
+
+@app.get("/api/auth/session")
+def get_auth_session():
+    return IranOilJobApiClient.get_session_status()
+
+
+@app.post("/api/auth/login")
+def post_auth_login(req: SiteLoginRequest, db: Session = Depends(get_db)):
+    try:
+        st = IranOilJobApiClient().login_with_credentials(req.username, req.password)
+        AuditLogRepo.log(
+            db,
+            action_type="OPERATOR_LOGIN",
+            status="SUCCESS",
+            details={"username": st.get("username"), "display_name": st.get("display_name")},
+        )
+        return st
+    except IranOilJobApiError as exc:
+        raise HTTPException(status_code=401, detail=str(exc))
+
+
+@app.post("/api/auth/logout")
+def post_auth_logout(db: Session = Depends(get_db)):
+    AuditLogRepo.log(db, action_type="OPERATOR_LOGOUT", status="SUCCESS")
+    IranOilJobApiClient.clear_auth_session()
+    return {"status": "ok", "authenticated": False}
 
 
 # ==============================================================================

@@ -96,6 +96,11 @@
             <button id="btnThemeToggle" onclick="toggleDarkMode()" class="px-2.5 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold rounded-lg transition" title="تغییر تم روشن / تاریک">
                 🌙 دارک مود
             </button>
+            <div id="headerSessionBox" class="hidden items-center gap-1.5 bg-slate-100 border border-slate-300 px-2.5 py-1 rounded-lg text-[11px]">
+                <span class="font-bold text-slate-800" id="headerOperatorName">—</span>
+                <span class="text-slate-500 mono text-[10px]" id="headerSessionRemaining"></span>
+                <button onclick="logoutSiteSession()" class="px-2 py-0.5 bg-rose-600 hover:bg-rose-700 text-white rounded font-bold text-[10px]" title="خروج از حساب پنل">🚪 خروج</button>
+            </div>
         </div>
     </header>
 
@@ -529,6 +534,34 @@
         </section>
     </main>
 
+    <!-- Wave 11.5: Mandatory Fullscreen Site Login Gate -->
+    <div id="authGateOverlay" class="hidden fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-white border border-slate-200 rounded-3xl shadow-2xl p-6 space-y-5">
+            <div class="text-center space-y-1.5">
+                <div class="w-12 h-12 mx-auto rounded-2xl bg-teal-700 text-white flex items-center justify-center text-xl font-black shadow-md">IOJ</div>
+                <h2 class="text-base font-black text-slate-900">ورود الزامی به پنل ایران‌اویل‌جاب</h2>
+                <p class="text-xs text-slate-500">برای دسترسی به اطلاعات رزومه‌ها و اعمال تغییرات، با حساب ادمین سایت وارد شوید (احراز هویت دوره‌ای ۷ روزه).</p>
+            </div>
+            <div id="authErrorMsg" class="hidden p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs font-bold"></div>
+            <form onsubmit="event.preventDefault(); submitSiteLogin();" class="space-y-3 text-xs">
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">نام کاربری یا شماره موبایل پنل سایت</label>
+                    <input id="authUsername" type="text" required autocomplete="username" placeholder="مثلاً 09..."
+                           class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl mono focus:outline-none focus:ring-2 focus:ring-teal-500">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">رمز عبور</label>
+                    <input id="authPassword" type="password" required autocomplete="current-password" placeholder="رمز عبور پنل..."
+                           class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl mono focus:outline-none focus:ring-2 focus:ring-teal-500">
+                </div>
+                <button id="btnAuthLogin" type="submit"
+                        class="w-full py-2.5 bg-teal-700 hover:bg-teal-800 text-white font-black rounded-xl shadow-md transition">
+                    🔐 ورود با حساب پنل ایران‌اویل‌جاب
+                </button>
+            </form>
+        </div>
+    </div>
+
 <script>
 // ============================================================================
 // Global State & Strict XSS Sanitizer (Audit Bug Fix)
@@ -562,6 +595,10 @@ async function apiFetch(url, options = {}) {
         headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
         ...options,
     });
+    if (res.status === 401 && !String(url).startsWith('/api/auth/')) {
+        showAuthGate('نشست شما منقضی شده است؛ لطفاً مجدداً رمز سایت را وارد کنید');
+        throw new Error('AUTH_REQUIRED');
+    }
     const text = await res.text();
     let data = {};
     try { data = text ? JSON.parse(text) : {}; } catch { data = { raw: text }; }
@@ -2997,9 +3034,89 @@ async function clearSystemLogs() {
     }
 }
 
-document.addEventListener('DOMContentLoaded', async () => {
-    const savedTheme = localStorage.getItem('ioj_theme');
-    applyDarkMode(savedTheme === 'dark');
+let gAppBooted = false;
+let gPollTimersStarted = false;
+
+function showAuthGate(message = '', prefillUsername = null) {
+    const overlay = document.getElementById('authGateOverlay');
+    const errEl = document.getElementById('authErrorMsg');
+    const userEl = document.getElementById('authUsername');
+    const passEl = document.getElementById('authPassword');
+    if (prefillUsername !== null && userEl && !userEl.value) {
+        userEl.value = prefillUsername;
+    }
+    if (passEl) passEl.value = '';
+    if (errEl) {
+        if (message) {
+            errEl.textContent = message;
+            errEl.classList.remove('hidden');
+        } else {
+            errEl.classList.add('hidden');
+        }
+    }
+    if (overlay) overlay.classList.remove('hidden');
+}
+
+function hideAuthGate(sessionData) {
+    const overlay = document.getElementById('authGateOverlay');
+    if (overlay) overlay.classList.add('hidden');
+    const box = document.getElementById('headerSessionBox');
+    const nameEl = document.getElementById('headerOperatorName');
+    const remEl = document.getElementById('headerSessionRemaining');
+    if (box) { box.classList.remove('hidden'); box.classList.add('flex'); }
+    if (nameEl) nameEl.innerText = sessionData?.display_name || sessionData?.username || 'اپراتور';
+    if (remEl && sessionData?.remaining_hours !== undefined) {
+        const days = (Number(sessionData.remaining_hours) / 24).toFixed(1);
+        remEl.innerText = `(${days} روز باقی‌مانده)`;
+    }
+}
+
+async function submitSiteLogin() {
+    const btn = document.getElementById('btnAuthLogin');
+    const errEl = document.getElementById('authErrorMsg');
+    const username = (document.getElementById('authUsername')?.value || '').trim();
+    const password = document.getElementById('authPassword')?.value || '';
+    if (!username || !password) return;
+
+    if (btn) { btn.disabled = true; btn.innerText = '⏳ در حال احراز هویت با سایت...'; }
+    if (errEl) errEl.classList.add('hidden');
+
+    try {
+        const res = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            throw new Error(data.detail || 'ورود ناموفق بود.');
+        }
+        hideAuthGate(data);
+        showToast(`خوش آمدید ${data.display_name || data.username}`);
+        await bootAuthenticatedWorkspace();
+    } catch (err) {
+        if (errEl) {
+            errEl.textContent = err.message;
+            errEl.classList.remove('hidden');
+        }
+    } finally {
+        if (btn) { btn.disabled = false; btn.innerText = '🔐 ورود با حساب پنل ایران‌اویل‌جاب'; }
+    }
+}
+
+async function logoutSiteSession() {
+    try {
+        await fetch('/api/auth/logout', { method: 'POST' });
+    } catch {}
+    const box = document.getElementById('headerSessionBox');
+    if (box) { box.classList.add('hidden'); box.classList.remove('flex'); }
+    gAppBooted = false;
+    showAuthGate('از حساب خود خارج شدید؛ برای ادامه مجدداً وارد شوید.');
+}
+
+async function bootAuthenticatedWorkspace() {
+    if (gAppBooted) return;
+    gAppBooted = true;
     await loadSystemStatus();
     await loadPortalStats();
     const bySt = gStatus?.counts?.by_site_status || {};
@@ -3007,11 +3124,33 @@ document.addEventListener('DOMContentLoaded', async () => {
     await loadCvList();
     await pollAiQueueDetails();
     if (gStatus?.live_sync_on_startup) {
-        // Non-blocking background startup sync: resumes appear 1-by-1 without delaying the UI
         syncPortalWithStatus('AUTO');
     }
-    setInterval(loadSystemStatus, 15000);
-    setInterval(pollAiQueueDetails, 3000);
+    if (!gPollTimersStarted) {
+        gPollTimersStarted = true;
+        setInterval(() => { if (gAppBooted) loadSystemStatus(); }, 15000);
+        setInterval(() => { if (gAppBooted) pollAiQueueDetails(); }, 3000);
+    }
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+    const savedTheme = localStorage.getItem('ioj_theme');
+    applyDarkMode(savedTheme === 'dark');
+    try {
+        const res = await fetch('/api/auth/session');
+        const sess = await res.json();
+        if (sess && sess.authenticated) {
+            hideAuthGate(sess);
+            await bootAuthenticatedWorkspace();
+        } else {
+            const msg = sess?.reason === 'SESSION_EXPIRED'
+                ? 'دوره ۷ روزه نشست به پایان رسیده است؛ لطفاً مجدداً رمز سایت را وارد کنید.'
+                : '';
+            showAuthGate(msg, sess?.username || '');
+        }
+    } catch {
+        showAuthGate('خطا در ارتباط با سرور محلی.');
+    }
 });
 </script>
 </body>

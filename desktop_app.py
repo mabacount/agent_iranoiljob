@@ -79,13 +79,12 @@ def run_smoke_test(port: int = 8000) -> int:
     base = f"http://127.0.0.1:{port}"
     for _ in range(30):
         try:
-            with urllib.request.urlopen(f"{base}/api/status", timeout=3) as r:
+            with urllib.request.urlopen(f"{base}/api/health", timeout=3) as r:
                 if r.status == 200:
                     body = r.read().decode("utf-8", errors="replace")
-                    print(f"[SMOKE_STATUS_200] {body[:300]}")
-                    with urllib.request.urlopen(f"{base}/api/export/operator-package", timeout=10) as zr:
-                        zdata = zr.read()
-                        print(f"[SMOKE_EXPORT_200] bytes={len(zdata)} pk={zdata[:2] == b'PK'}")
+                    print(f"[SMOKE_HEALTH_200] {body}")
+                    with urllib.request.urlopen(f"{base}/api/auth/session", timeout=3) as ar:
+                        print(f"[SMOKE_AUTH_SESSION_200] {ar.read().decode('utf-8', errors='replace')[:200]}")
                     return 0
         except Exception:
             time.sleep(0.5)

@@ -842,11 +842,20 @@ class AuditLogRepo:
         cv_id: Optional[str] = None,
         details: Optional[Dict[str, Any]] = None,
     ) -> AuditLog:
+        enriched_details = dict(details) if isinstance(details, dict) else ({} if details is None else {"raw": details})
+        if "operator" not in enriched_details:
+            try:
+                from backend.security.credential_vault import CredentialVault
+                op_name = CredentialVault.get_secret("operator_display_name") or CredentialVault.get_secret("last_username")
+                if op_name:
+                    enriched_details["operator"] = op_name
+            except Exception:
+                pass
         item = AuditLog(
             cv_id=str(cv_id) if cv_id else None,
             action_type=action_type,
             status=status,
-            details_json=json.dumps(details, ensure_ascii=False) if details else None,
+            details_json=json.dumps(enriched_details, ensure_ascii=False) if enriched_details else None,
             created_at=datetime.utcnow(),
         )
         db.add(item)

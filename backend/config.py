@@ -208,6 +208,7 @@ API_BASE_URL: str = os.getenv("SITE_API_BASE_URL", "https://api.iranoiljob.com/a
 ADMIN_CV_URL_PATTERN: str = r"/admin/job-management/cv/(\d+)"
 ADMIN_CV_PAGE_URL: str = f"{BASE_URL}/admin/job-management/cv"
 ADMIN_LOGIN_URL: str = f"{BASE_URL}/admin/login"
+SESSION_REAUTH_HOURS: int = _env_int("SESSION_REAUTH_HOURS", 168)  # 7 days (168h)
 
 
 # ---------------------------------------------------------------------------
