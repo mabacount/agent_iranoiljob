@@ -13,7 +13,10 @@ Fixes Audit Bugs:
 from __future__ import annotations
 
 import os
-from typing import Any, Dict, List, Optional
+import threading
+import uuid
+from datetime import datetime, timezone
+from typing import Any, Callable, Dict, List, Optional
 import fitz  # PyMuPDF
 from playwright.sync_api import Page
 
@@ -65,7 +68,12 @@ class CvCrawler:
             return {"success": False, "error": str(exc)}
 
     @staticmethod
-    def sync_unreviewed_resumes(limit: int = 50, status_filter: str = "AUTO") -> Dict[str, Any]:
+    def sync_unreviewed_resumes(
+        limit: int = 50,
+        status_filter: str = "AUTO",
+        on_item_synced: Optional[Callable[[str, int, int, str, int], None]] = None,
+        cancel_event: Optional[threading.Event] = None,
+    ) -> Dict[str, Any]:
         """
         Synchronizes resumes from iranoiljob.com using official 6 status codes:
         - "AUTO": Tries `60` (بررسی نشده) first; if empty, falls back to latest overall (`ALL`).
@@ -134,8 +142,12 @@ class CvCrawler:
         new_count = 0
         synced_ids: List[str] = []
 
+        total_batch = len(items)
         try:
             for item in items:
+                if cancel_event is not None and cancel_event.is_set():
+                    SystemLogger.info("دریافت قبلی از پرتال به درخواست کاربر لغو شد.", module="CRAWLER")
+                    break
                 cv_id = str(item["id"])
                 synced_ids.append(cv_id)
                 existing = CvRecordRepo.get(db, cv_id)
@@ -260,6 +272,11 @@ class CvCrawler:
                     CvFieldMappingRepo.save_mappings(db, cv_id, initial_mappings)
 
                 indexed_count += 1
+                if on_item_synced is not None:
+                    try:
+                        on_item_synced(cv_id, indexed_count, total_batch, str(actual_status), int(total_on_site or 0))
+                    except Exception:
+                        pass
 
             AuditLogRepo.log(
                 db=db,
@@ -401,3 +418,152 @@ class CvCrawler:
             return {"success": False, "error": "Invalid PDF"}
         finally:
             db.close()
+
+
+class PortalSyncManager:
+    """
+    Non-blocking background portal sync manager.
+    Streams resumes into SQLite 1-by-1 so the UI displays CV #1 immediately without waiting for all 25.
+    Cancels any in-flight sync cleanly when the operator switches to another status filter.
+    """
+
+    _instance: Optional["PortalSyncManager"] = None
+    _lock = threading.Lock()
+
+    def __init__(self) -> None:
+        self._state_lock = threading.Lock()
+        self._cancel_event: Optional[threading.Event] = None
+        self._thread: Optional[threading.Thread] = None
+        self._state: Dict[str, Any] = {
+            "is_syncing": False,
+            "job_id": None,
+            "status_filter": "AUTO",
+            "status_used": "AUTO",
+            "synced_so_far": 0,
+            "total_target": 0,
+            "total_on_site": 0,
+            "last_cv_id": None,
+            "synced_ids": [],
+            "error": None,
+            "started_at": None,
+            "finished_at": None,
+        }
+
+    @classmethod
+    def get_instance(cls) -> "PortalSyncManager":
+        with cls._lock:
+            if cls._instance is None:
+                cls._instance = PortalSyncManager()
+            return cls._instance
+
+    def get_progress(self) -> Dict[str, Any]:
+        with self._state_lock:
+            return dict(self._state)
+
+    def cancel_active_sync(self) -> Dict[str, Any]:
+        with self._state_lock:
+            if self._cancel_event is not None:
+                self._cancel_event.set()
+            self._state["is_syncing"] = False
+            self._state["finished_at"] = datetime.now(timezone.utc).isoformat()
+            return dict(self._state)
+
+    def start_async_sync(
+        self,
+        limit: int = 25,
+        status_filter: str = "AUTO",
+        mirror_portal: bool = True,
+    ) -> Dict[str, Any]:
+        # Cancel any previous in-flight sync immediately
+        with self._state_lock:
+            if self._cancel_event is not None:
+                self._cancel_event.set()
+            cancel_ev = threading.Event()
+            self._cancel_event = cancel_ev
+            job_id = uuid.uuid4().hex[:10]
+            self._state = {
+                "is_syncing": True,
+                "job_id": job_id,
+                "status_filter": str(status_filter),
+                "status_used": str(status_filter),
+                "synced_so_far": 0,
+                "total_target": int(limit),
+                "total_on_site": 0,
+                "last_cv_id": None,
+                "synced_ids": [],
+                "error": None,
+                "started_at": datetime.now(timezone.utc).isoformat(),
+                "finished_at": None,
+            }
+
+        def _worker() -> None:
+            from backend.database.models import CvRecord
+            from backend.worker.ai_queue_worker import AiQueueWorker
+
+            def _on_item(cv_id: str, idx: int, total_batch: int, status_used: str, total_site: int) -> None:
+                if cancel_ev.is_set():
+                    return
+                with self._state_lock:
+                    if self._state.get("job_id") != job_id:
+                        return
+                    self._state["synced_so_far"] = idx
+                    self._state["total_target"] = total_batch
+                    self._state["status_used"] = status_used
+                    self._state["total_on_site"] = total_site
+                    self._state["last_cv_id"] = str(cv_id)
+                    self._state["synced_ids"] = list(self._state.get("synced_ids") or []) + [str(cv_id)]
+
+                # Optional auto-enqueue into AI Queue as each resume arrives
+                try:
+                    ai_worker = AiQueueWorker.get_instance()
+                    if getattr(ai_worker, "_auto_enqueue_on_sync", False):
+                        ai_worker.enqueue_batch([str(cv_id)])
+                except Exception:
+                    pass
+
+            try:
+                res = CvCrawler.sync_unreviewed_resumes(
+                    limit=limit,
+                    status_filter=status_filter,
+                    on_item_synced=_on_item,
+                    cancel_event=cancel_ev,
+                )
+                if not cancel_ev.is_set() and mirror_portal and isinstance(res, dict) and res.get("success", True):
+                    live_ids = {str(x) for x in (res.get("synced_ids") or [])}
+                    total_on_site = res.get("total_on_site")
+                    indexed_cnt = res.get("indexed_count", res.get("synced_count", 0))
+                    status_str = str(status_filter).strip().upper()
+                    can_prune = bool(live_ids) or (total_on_site == 0 and indexed_cnt == 0)
+                    if status_str.isdigit() and can_prune:
+                        db = SessionLocal()
+                        try:
+                            st_int = int(status_str)
+                            removed = 0
+                            for row in db.query(CvRecord).filter(CvRecord.site_status == st_int).all():
+                                if str(row.cv_id) not in live_ids:
+                                    db.delete(row)
+                                    removed += 1
+                            if removed:
+                                db.commit()
+                        finally:
+                            db.close()
+
+                with self._state_lock:
+                    if self._state.get("job_id") == job_id:
+                        self._state["is_syncing"] = False
+                        self._state["status_used"] = str(res.get("status_used") or status_filter)
+                        self._state["synced_so_far"] = int(res.get("synced_count", res.get("indexed_count", self._state["synced_so_far"])))
+                        self._state["total_on_site"] = int(res.get("total_on_site", self._state["total_on_site"]) or 0)
+                        self._state["finished_at"] = datetime.now(timezone.utc).isoformat()
+            except Exception as exc:
+                SystemLogger.warning(f"خطا در همگام‌سازی پس‌زمینه پرتال: {exc}", module="CRAWLER")
+                with self._state_lock:
+                    if self._state.get("job_id") == job_id:
+                        self._state["is_syncing"] = False
+                        self._state["error"] = str(exc)
+                        self._state["finished_at"] = datetime.now(timezone.utc).isoformat()
+
+        t = threading.Thread(target=_worker, daemon=True)
+        self._thread = t
+        t.start()
+        return self.get_progress()

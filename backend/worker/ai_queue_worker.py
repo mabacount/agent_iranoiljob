@@ -23,7 +23,7 @@ import os
 import threading
 import time
 from datetime import datetime, timezone
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from backend.ai.conflict_resolver import ConflictResolver
 from backend.ai.lmstudio_client import LmStudioClient
@@ -65,7 +65,12 @@ class AiQueueWorker:
         self._thread: Optional[threading.Thread] = None
         self._current_cv_id: Optional[str] = None
         self._current_applicant_name: Optional[str] = None
+        self._current_started_at: Optional[str] = None
         self._last_processed_id: Optional[str] = None
+        self._queue_lock = threading.Lock()
+        self._priority_queue: List[str] = []
+        self._auto_enqueue_on_sync: bool = False
+        self._recent_failed: List[Dict[str, Any]] = []
 
     @classmethod
     def get_instance(cls) -> "AiQueueWorker":
@@ -116,6 +121,142 @@ class AiQueueWorker:
     def is_paused(self) -> bool:
         return self._is_paused
 
+    def enqueue_batch(self, cv_ids: List[str], front: bool = False) -> Dict[str, Any]:
+        """Adds 1..N CVs to the explicit operator priority AI queue (processed even while bulk auto-queue is paused)."""
+        added: List[str] = []
+        skipped: List[str] = []
+        with self._queue_lock:
+            clean_ids = [str(x).strip() for x in (cv_ids or []) if str(x).strip()]
+            if front:
+                clean_ids = list(reversed(clean_ids))
+            for cid in clean_ids:
+                if cid == self._current_cv_id:
+                    skipped.append(cid)
+                    continue
+                if cid in self._priority_queue:
+                    if front:
+                        self._priority_queue.remove(cid)
+                        self._priority_queue.insert(0, cid)
+                    else:
+                        skipped.append(cid)
+                        continue
+                else:
+                    if front:
+                        self._priority_queue.insert(0, cid)
+                    else:
+                        self._priority_queue.append(cid)
+                added.append(cid)
+            q_len = len(self._priority_queue)
+            q_snapshot = list(self._priority_queue)
+
+        if not self._running:
+            self.start()
+        if added:
+            SystemLogger.info(
+                f"تعداد {len(added)} رزومه به صف اولویت‌دار هوش مصنوعی اضافه شد: {', '.join(added[:6])}",
+                module="AI_WORKER",
+            )
+        return {
+            "status": "ok",
+            "added": added,
+            "skipped": skipped,
+            "queue_length": q_len,
+            "priority_queue_ids": q_snapshot,
+        }
+
+    def remove_from_queue(self, cv_id: str) -> Dict[str, Any]:
+        cid = str(cv_id).strip()
+        with self._queue_lock:
+            removed = cid in self._priority_queue
+            if removed:
+                self._priority_queue.remove(cid)
+            q_len = len(self._priority_queue)
+        return {"status": "ok", "removed": removed, "cv_id": cid, "queue_length": q_len}
+
+    def clear_queue(self) -> Dict[str, Any]:
+        with self._queue_lock:
+            cleared = len(self._priority_queue)
+            self._priority_queue.clear()
+        return {"status": "ok", "cleared": cleared, "queue_length": 0}
+
+    def set_auto_enqueue(self, enabled: bool) -> Dict[str, Any]:
+        self._auto_enqueue_on_sync = bool(enabled)
+        SystemLogger.info(
+            f"ورود خودکار رزومه‌های دریافتی به صف AI {'فعال' if self._auto_enqueue_on_sync else 'غیرفعال'} شد.",
+            module="AI_WORKER",
+        )
+        return {"status": "ok", "auto_enqueue_on_sync": self._auto_enqueue_on_sync}
+
+    @classmethod
+    def get_queue_details(cls) -> Dict[str, Any]:
+        worker = cls.get_instance()
+        with worker._queue_lock:
+            q_ids = list(worker._priority_queue)
+            failed_list = list(worker._recent_failed[-15:])
+            curr_id = worker._current_cv_id
+            curr_name = worker._current_applicant_name
+            curr_started = worker._current_started_at
+            auto_enq = worker._auto_enqueue_on_sync
+
+        db = SessionLocal()
+        try:
+            queued_items: List[Dict[str, Any]] = []
+            if q_ids:
+                rows = db.query(CvRecord).filter(CvRecord.cv_id.in_(q_ids)).all()
+                by_id = {str(r.cv_id): r for r in rows}
+                for idx, cid in enumerate(q_ids, start=1):
+                    r = by_id.get(str(cid))
+                    queued_items.append({
+                        "position": idx,
+                        "cv_id": str(cid),
+                        "applicant_name": r.applicant_name if r else f"کارجو #{cid}",
+                        "occupation_title": r.occupation_title if r else "",
+                        "second_occupation_title": r.second_occupation_title if r else "",
+                        "site_status": r.site_status if r else None,
+                    })
+
+            ready_rows = (
+                db.query(CvRecord)
+                .filter(CvRecord.local_pipeline_status == "READY_FOR_REVIEW")
+                .order_by(CvRecord.updated_at.desc())
+                .limit(30)
+                .all()
+            )
+            ready_items = [
+                {
+                    "cv_id": str(r.cv_id),
+                    "applicant_name": r.applicant_name or f"کارجو #{r.cv_id}",
+                    "occupation_title": r.occupation_title or "",
+                    "second_occupation_title": r.second_occupation_title or "",
+                    "conflict_count": int(r.conflict_count or 0),
+                    "auto_filled_count": int(r.auto_filled_count or 0),
+                    "app_sub_status": r.app_sub_status,
+                    "site_status": r.site_status,
+                    "updated_at": r.updated_at.isoformat() if r.updated_at else None,
+                }
+                for r in ready_rows
+            ]
+
+            return {
+                "is_running": worker._running,
+                "is_paused": worker._is_paused,
+                "auto_enqueue_on_sync": auto_enq,
+                "current": (
+                    {
+                        "cv_id": curr_id,
+                        "applicant_name": curr_name or f"کارجو #{curr_id}",
+                        "started_at": curr_started,
+                    }
+                    if curr_id
+                    else None
+                ),
+                "queued": queued_items,
+                "ready_for_review": ready_items,
+                "failed": list(reversed(failed_list)),
+            }
+        finally:
+            db.close()
+
     @classmethod
     def get_status_info(cls) -> Dict[str, Any]:
         worker = cls.get_instance()
@@ -138,12 +279,17 @@ class AiQueueWorker:
             )
             total = db.query(CvRecord).count()
 
+            with worker._queue_lock:
+                pq_ids = list(worker._priority_queue)
             return {
                 "is_running": worker._running,
                 "is_paused": worker._is_paused,
+                "auto_enqueue_on_sync": worker._auto_enqueue_on_sync,
                 "current_cv_id": worker._current_cv_id,
                 "current_applicant_name": worker._current_applicant_name,
                 "last_processed_id": worker._last_processed_id,
+                "priority_queue_count": len(pq_ids),
+                "priority_queue_ids": pq_ids,
                 "waiting_count": waiting,
                 "processing_count": processing,
                 "ready_count": ready,
@@ -193,6 +339,7 @@ class AiQueueWorker:
 
             worker._current_cv_id = cv_id_str
             worker._current_applicant_name = record.applicant_name or f"کارجو #{cv_id_str}"
+            worker._current_started_at = datetime.now(timezone.utc).isoformat()
             CvRecordRepo.update_status(db, cv_id_str, status="AI_PROCESSING")
 
             canonical = cls._load_canonical(record)
@@ -371,35 +518,50 @@ class AiQueueWorker:
             }
         except Exception as exc:
             CvRecordRepo.update_status(db, cv_id_str, status="FAILED", error_message=str(exc))
+            with worker._queue_lock:
+                worker._recent_failed.append({
+                    "cv_id": cv_id_str,
+                    "applicant_name": worker._current_applicant_name or f"کارجو #{cv_id_str}",
+                    "error": str(exc)[:240],
+                    "at": datetime.now(timezone.utc).isoformat(),
+                })
+                worker._recent_failed = worker._recent_failed[-20:]
             SystemLogger.error(f"خطا در پایپلاین نسخه ۲.۱ رزومه #{cv_id_str}: {exc}", module="AI_WORKER", exc=exc)
             raise
         finally:
             worker._current_cv_id = None
             worker._current_applicant_name = None
+            worker._current_started_at = None
             db.close()
 
     def _run_loop(self) -> None:
         while self._running:
-            if self._is_paused:
-                time.sleep(self.check_interval)
-                continue
+            cv_id: Optional[str] = None
+            # 1. Always process explicit operator priority queue first (even if bulk auto-queue is paused!)
+            with self._queue_lock:
+                if self._priority_queue:
+                    cv_id = self._priority_queue.pop(0)
 
-            db = SessionLocal()
-            try:
-                record = (
-                    db.query(CvRecord)
-                    .filter(CvRecord.local_pipeline_status == "DOWNLOADED_WAITING_AI")
-                    .first()
-                )
-                if not record:
-                    time.sleep(self.check_interval)
-                    continue
-                cv_id = record.cv_id
-            finally:
-                db.close()
+            # 2. If priority queue is empty and bulk auto-queue is active, pick next waiting record
+            if not cv_id and not self._is_paused:
+                db = SessionLocal()
+                try:
+                    record = (
+                        db.query(CvRecord)
+                        .filter(CvRecord.local_pipeline_status == "DOWNLOADED_WAITING_AI")
+                        .first()
+                    )
+                    if record:
+                        cv_id = record.cv_id
+                finally:
+                    db.close()
+
+            if not cv_id:
+                time.sleep(0.6)
+                continue
 
             try:
                 AiQueueWorker.process_single_cv(cv_id)
             except Exception:
                 pass
-            time.sleep(self.check_interval)
+            time.sleep(0.3)

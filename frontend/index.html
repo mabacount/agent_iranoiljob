@@ -164,9 +164,45 @@
                 <span id="activitySpinner" class="hidden inline-block w-3.5 h-3.5 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin"></span>
                 <span id="activityStatusText" class="font-bold text-slate-800">وضعیت فعلی: آماده دریافت دستور شما</span>
             </div>
-            <div class="flex items-center gap-3 flex-wrap">
-                <span id="activityQueueBadge" class="badge bg-amber-100 text-amber-900">صف AI: دستی (ارسال دونه‌دونه با تایید شما)</span>
-                <span id="activityNextStep" class="text-slate-600">گام بعدی: یک رزومه از ستون راست انتخاب کنید.</span>
+            <div class="flex items-center gap-2.5 flex-wrap">
+                <button onclick="toggleAiQueueDrawer()" id="btnQueueDrawerToggle"
+                        class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] flex items-center gap-1.5 shadow-sm">
+                    <span>📋 صف AI</span>
+                    <span id="activityQueueSummary" class="mono">در صف: ۰ | آماده بررسی: ۰</span>
+                </button>
+                <span id="activityQueueBadge" class="badge bg-amber-100 text-amber-900">صف AI: آماده</span>
+                <span id="activityNextStep" class="text-slate-600">گام بعدی: تا ۵ رزومه انتخاب کنید یا یکی را باز کنید.</span>
+            </div>
+        </div>
+
+        <!-- COLLAPSIBLE LIVE AI QUEUE & READY-FOR-REVIEW DRAWER -->
+        <div id="aiQueueDrawer" class="hidden bg-slate-900 text-slate-100 border-b border-slate-700 px-5 py-3 text-xs">
+            <div class="flex items-center justify-between flex-wrap gap-2 mb-2.5">
+                <div class="flex items-center gap-2">
+                    <span class="font-black text-sm text-teal-300">⚡ مرکز کنترل همزمان صف هوش مصنوعی و رزومه‌های آماده مغایرت‌گیری</span>
+                    <button onclick="toggleAutoEnqueueMode()" id="btnAutoEnqueueToggle"
+                            class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-[11px] font-bold text-amber-300">
+                        🤖 ورود خودکار بعد از دریافت: خاموش
+                    </button>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="clearAiPriorityQueue()" class="px-2.5 py-1 rounded-lg bg-rose-700/80 hover:bg-rose-700 text-[11px] font-bold">🧹 پاک کردن صف انتظار</button>
+                    <button onclick="toggleAiQueueDrawer()" class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-[11px] font-bold">بستن ✕</button>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+                <div class="bg-slate-800/90 border border-slate-700 rounded-xl p-2.5 space-y-1.5">
+                    <div class="font-bold text-sky-300 text-[11px]">⚙️ در حال تحلیل الآن</div>
+                    <div id="qColCurrent" class="text-slate-400 text-[11px]">فعلاً رزومه‌ای در حال تحلیل نیست.</div>
+                </div>
+                <div class="bg-slate-800/90 border border-slate-700 rounded-xl p-2.5 space-y-1.5">
+                    <div class="font-bold text-amber-300 text-[11px]">⏳ در صف انتظار (<span id="qColQueuedCount" class="mono">0</span>)</div>
+                    <div id="qColQueued" class="space-y-1 max-h-36 overflow-y-auto text-[11px] text-slate-400">صف انتظار خالی است.</div>
+                </div>
+                <div class="bg-slate-800/90 border border-slate-700 rounded-xl p-2.5 space-y-1.5">
+                    <div class="font-bold text-emerald-300 text-[11px]">✅ تحلیل‌شده و آماده مغایرت‌گیری (<span id="qColReadyCount" class="mono">0</span>)</div>
+                    <div id="qColReady" class="space-y-1 max-h-36 overflow-y-auto text-[11px] text-slate-400">هنوز رزومه‌ای آماده بررسی نشده است.</div>
+                </div>
             </div>
         </div>
 
@@ -211,6 +247,36 @@
                         </select>
                     </div>
                 </div>
+                <!-- Progressive Streaming Sync Strip (Non-Blocking) -->
+                <div id="syncProgressStrip" class="hidden px-3 py-2 bg-indigo-50 border-b border-indigo-200 space-y-1.5">
+                    <div class="flex items-center justify-between gap-2 text-[11px]">
+                        <div class="flex items-center gap-1.5 font-bold text-indigo-900 truncate">
+                            <span class="inline-block w-3 h-3 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin shrink-0"></span>
+                            <span id="syncProgressText" class="truncate">در حال دریافت از پرتال...</span>
+                        </div>
+                        <button onclick="cancelPortalSync()" class="px-2 py-0.5 bg-rose-100 hover:bg-rose-200 text-rose-800 rounded text-[10px] font-bold shrink-0">⏹ توقف</button>
+                    </div>
+                    <div class="w-full h-1.5 bg-indigo-200 rounded-full overflow-hidden">
+                        <div id="syncProgressBar" class="h-full bg-indigo-600 transition-all duration-300" style="width: 10%"></div>
+                    </div>
+                </div>
+
+                <!-- Operator 1-5 Batch AI Queue Bar -->
+                <div id="batchQueueBar" class="px-2.5 py-2 bg-slate-100/90 border-b border-slate-200 flex items-center justify-between gap-1.5 flex-wrap">
+                    <div class="flex items-center gap-1">
+                        <button onclick="selectTopFiveForAi()" class="px-2 py-1 bg-white hover:bg-slate-200 border border-slate-300 text-slate-700 rounded-lg text-[10px] font-bold" title="انتخاب ۵ رزومه اول تحلیل‌نشده">
+                            ☑ ۵ تای اول
+                        </button>
+                        <button onclick="clearCvSelection()" class="px-1.5 py-1 bg-white hover:bg-rose-50 border border-slate-300 text-slate-500 rounded-lg text-[10px] font-bold" title="لغو انتخاب‌ها">
+                            ✖
+                        </button>
+                    </div>
+                    <button id="btnEnqueueSelected" onclick="enqueueSelectedCvs()"
+                            class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white rounded-lg text-[10px] font-black shadow-sm" disabled>
+                        🚀 افزودن به صف AI (<span id="selectedBatchCount" class="mono">0</span>/5)
+                    </button>
+                </div>
+
                 <div id="cvListContainer" class="flex-1 overflow-y-auto divide-y divide-slate-100">
                     <div class="p-6 text-center text-xs text-slate-400">در حال بارگذاری لیست رزومه‌ها...</div>
                 </div>
@@ -607,46 +673,286 @@ async function onSiteStatusFilterChange(val) {
     await syncPortalWithStatus(target);
 }
 
-async function syncPortalWithStatus(statusCode = 'AUTO') {
-    if (gIsSyncingPortal) {
-        showToast('همگام‌سازی قبلی هنوز در حال دریافت از پرتال است، لطفاً چند ثانیه صبر کنید...');
-        return;
+let gSyncPollTimer = null;
+let gLastSyncedSoFar = -1;
+let gSelectedBatchIds = new Set();
+let gQueueDetails = { current: null, queued: [], ready_for_review: [], failed: [], auto_enqueue_on_sync: false };
+let gPrevSelectedPipelineStatus = null;
+
+function _updateBatchBarUI() {
+    const cnt = gSelectedBatchIds.size;
+    const cntEl = document.getElementById('selectedBatchCount');
+    const btnEl = document.getElementById('btnEnqueueSelected');
+    if (cntEl) cntEl.textContent = String(cnt);
+    if (btnEl) btnEl.disabled = cnt === 0;
+}
+
+function toggleCvSelection(cvId) {
+    const id = String(cvId);
+    if (gSelectedBatchIds.has(id)) {
+        gSelectedBatchIds.delete(id);
+    } else {
+        if (gSelectedBatchIds.size >= 5) {
+            showToast('در هر بسته حداکثر ۵ رزومه می‌توان انتخاب کرد (ابتدا همین ۵ مورد را به صف اضافه کنید).', true);
+            renderCvList();
+            return;
+        }
+        gSelectedBatchIds.add(id);
     }
-    gIsSyncingPortal = true;
+    _updateBatchBarUI();
+    renderCvList();
+}
+
+function selectTopFiveForAi() {
+    gSelectedBatchIds.clear();
+    const queuedSet = new Set((gQueueDetails.queued || []).map(x => String(x.cv_id)));
+    const currId = gQueueDetails.current ? String(gQueueDetails.current.cv_id) : '';
+    const candidates = gCvs.filter(cv => {
+        const cid = String(cv.cv_id);
+        return cv.local_pipeline_status !== 'READY_FOR_REVIEW' &&
+               cv.local_pipeline_status !== 'APPROVED_BY_OPERATOR' &&
+               cv.local_pipeline_status !== 'SYNCED_TO_SITE' &&
+               !queuedSet.has(cid) &&
+               cid !== currId;
+    });
+    const listToPick = candidates.length ? candidates : gCvs;
+    listToPick.slice(0, 5).forEach(cv => gSelectedBatchIds.add(String(cv.cv_id)));
+    _updateBatchBarUI();
+    renderCvList();
+    if (gSelectedBatchIds.size) {
+        showToast(`${gSelectedBatchIds.size} رزومه انتخاب شد؛ روی «افزودن به صف AI» بزنید.`);
+    }
+}
+
+function clearCvSelection() {
+    gSelectedBatchIds.clear();
+    _updateBatchBarUI();
+    renderCvList();
+}
+
+async function enqueueSelectedCvs() {
+    const ids = Array.from(gSelectedBatchIds);
+    if (!ids.length) return;
+    try {
+        const res = await apiFetch('/api/ai/queue/enqueue', {
+            method: 'POST',
+            body: JSON.stringify({ cv_ids: ids, front: false }),
+        });
+        gSelectedBatchIds.clear();
+        _updateBatchBarUI();
+        showToast(`✅ ${res.added?.length || ids.length} رزومه به صف هوش مصنوعی اضافه شد و همزمان در پس‌زمینه پردازش می‌شود.`);
+        const drawer = document.getElementById('aiQueueDrawer');
+        if (drawer && drawer.classList.contains('hidden')) drawer.classList.remove('hidden');
+        await pollAiQueueDetails();
+        renderCvList();
+    } catch (err) {
+        showToast(`خطا در افزودن به صف: ${err.message}`, true);
+    }
+}
+
+function toggleAiQueueDrawer() {
+    const el = document.getElementById('aiQueueDrawer');
+    if (el) el.classList.toggle('hidden');
+    pollAiQueueDetails();
+}
+
+async function removeFromAiQueue(cvId) {
+    try {
+        await apiFetch(`/api/ai/queue/remove/${encodeURIComponent(cvId)}`, { method: 'POST' });
+        await pollAiQueueDetails();
+        renderCvList();
+    } catch (err) {
+        showToast(err.message, true);
+    }
+}
+
+async function clearAiPriorityQueue() {
+    try {
+        await apiFetch('/api/ai/queue/clear', { method: 'POST' });
+        showToast('صف انتظار هوش مصنوعی پاک شد.');
+        await pollAiQueueDetails();
+        renderCvList();
+    } catch (err) {
+        showToast(err.message, true);
+    }
+}
+
+async function toggleAutoEnqueueMode() {
+    const nextVal = !gQueueDetails.auto_enqueue_on_sync;
+    try {
+        await apiFetch('/api/ai/queue/auto-mode', {
+            method: 'POST',
+            body: JSON.stringify({ enabled: nextVal }),
+        });
+        showToast(nextVal ? '✅ ورود خودکار رزومه‌های جدید به صف AI روشن شد.' : 'ورود خودکار به صف AI خاموش شد (انتخاب دستی ۱ تا ۵ تایی).');
+        await pollAiQueueDetails();
+    } catch (err) {
+        showToast(err.message, true);
+    }
+}
+
+async function pollAiQueueDetails() {
+    try {
+        const data = await apiFetch('/api/ai/queue/details');
+        gQueueDetails = data || gQueueDetails;
+        const curr = data.current;
+        const queued = data.queued || [];
+        const ready = data.ready_for_review || [];
+
+        const sumEl = document.getElementById('activityQueueSummary');
+        if (sumEl) {
+            sumEl.textContent = `${curr ? 'در حال تحلیل: ۱ | ' : ''}در صف: ${queued.length} | آماده مغایرت‌گیری: ${ready.length}`;
+        }
+        const autoBtn = document.getElementById('btnAutoEnqueueToggle');
+        if (autoBtn) {
+            autoBtn.textContent = data.auto_enqueue_on_sync
+                ? '🤖 ورود خودکار بعد از دریافت: روشن ✅'
+                : '🤖 ورود خودکار بعد از دریافت: خاموش';
+            autoBtn.className = data.auto_enqueue_on_sync
+                ? 'px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-[11px] font-bold text-white'
+                : 'px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-[11px] font-bold text-amber-300';
+        }
+
+        const cEl = document.getElementById('qColCurrent');
+        if (cEl) {
+            cEl.innerHTML = curr
+                ? `<div class="p-2 rounded-lg bg-indigo-950/80 border border-indigo-500 flex items-center justify-between gap-2">
+                       <div class="flex items-center gap-2 min-w-0">
+                           <span class="inline-block w-3.5 h-3.5 border-2 border-sky-400 border-t-transparent rounded-full animate-spin shrink-0"></span>
+                           <span class="font-bold text-white truncate">${escapeHtml(curr.applicant_name)}</span>
+                       </div>
+                       <span class="mono text-[10px] text-sky-300 shrink-0">#${escapeHtml(curr.cv_id)}</span>
+                   </div>`
+                : '<div class="text-slate-400 text-[11px]">فعلاً رزومه‌ای در حال تحلیل نیست.</div>';
+        }
+
+        const qCnt = document.getElementById('qColQueuedCount');
+        if (qCnt) qCnt.textContent = String(queued.length);
+        const qEl = document.getElementById('qColQueued');
+        if (qEl) {
+            qEl.innerHTML = queued.length
+                ? queued.map(item => `
+                    <div class="p-1.5 rounded-lg bg-slate-900/70 border border-slate-700 flex items-center justify-between gap-2">
+                        <button onclick="selectCv('${escapeHtml(item.cv_id)}')" class="text-right truncate hover:text-teal-300">
+                            <span class="mono text-amber-300">${item.position}.</span>
+                            <span class="text-slate-100 font-bold">${escapeHtml(item.applicant_name)}</span>
+                            <span class="mono text-[10px] text-slate-400">#${escapeHtml(item.cv_id)}</span>
+                        </button>
+                        <button onclick="removeFromAiQueue('${escapeHtml(item.cv_id)}')" class="px-1.5 py-0.5 bg-rose-900/70 hover:bg-rose-700 text-rose-200 rounded text-[10px] shrink-0">✕</button>
+                    </div>`).join('')
+                : '<div class="text-slate-400 text-[11px]">صف انتظار خالی است. از ستون راست ۱ تا ۵ رزومه تیک بزنید.</div>';
+        }
+
+        const rCnt = document.getElementById('qColReadyCount');
+        if (rCnt) rCnt.textContent = String(ready.length);
+        const rEl = document.getElementById('qColReady');
+        if (rEl) {
+            rEl.innerHTML = ready.length
+                ? ready.map(item => `
+                    <button onclick="selectCv('${escapeHtml(item.cv_id)}')" class="w-full p-1.5 rounded-lg bg-slate-900/70 hover:bg-teal-900/60 border border-slate-700 flex items-center justify-between gap-2 text-right transition">
+                        <span class="truncate text-slate-100 font-bold">${escapeHtml(item.applicant_name)} <span class="mono text-[10px] text-slate-400">#${escapeHtml(item.cv_id)}</span></span>
+                        <span class="badge ${item.conflict_count > 0 ? 'bg-rose-500/30 text-rose-200' : 'bg-emerald-500/30 text-emerald-200'} shrink-0">
+                            ${item.conflict_count > 0 ? `${item.conflict_count} مغایرت` : 'آماده تایید'}
+                        </span>
+                    </button>`).join('')
+                : '<div class="text-slate-400 text-[11px]">هنوز رزومه‌ای آماده بررسی نشده است.</div>';
+        }
+
+        // If the currently open CV just transitioned to READY_FOR_REVIEW in the background, refresh it live!
+        if (gSelectedCvId) {
+            const nowReady = ready.some(x => String(x.cv_id) === String(gSelectedCvId));
+            if (nowReady && gPrevSelectedPipelineStatus && gPrevSelectedPipelineStatus !== 'READY_FOR_REVIEW') {
+                gPrevSelectedPipelineStatus = 'READY_FOR_REVIEW';
+                showToast(`✅ تحلیل هوش مصنوعی رزومه #${gSelectedCvId} تکمیل شد و مغایرت‌ها آماده بررسی هستند!`);
+                await loadCvList();
+                await selectCv(gSelectedCvId);
+            }
+        }
+    } catch (err) {
+        console.warn('Queue details poll error:', err);
+    }
+}
+
+async function cancelPortalSync() {
+    try {
+        await apiFetch('/api/sync/cancel', { method: 'POST' });
+        if (gSyncPollTimer) { clearInterval(gSyncPollTimer); gSyncPollTimer = null; }
+        gIsSyncingPortal = false;
+        const strip = document.getElementById('syncProgressStrip');
+        if (strip) strip.classList.add('hidden');
+        setActivityState('⏹ دریافت از پرتال متوقف شد.', 'رزومه‌های دریافت‌شده تا این لحظه در لیست قابل بررسی هستند.', false);
+        showToast('دریافت رزومه‌ها متوقف شد.');
+        await loadCvList();
+    } catch (err) {
+        showToast(err.message, true);
+    }
+}
+
+async function syncPortalWithStatus(statusCode = 'AUTO') {
     const statusLabel = STATUS_LABELS_FA[String(statusCode)] || `وضعیت ${statusCode}`;
     _highlightPortalStatBtn(statusCode);
-    const listBox = document.getElementById('cvListContainer');
-    if (listBox) {
-        listBox.innerHTML = `
-            <div class="p-6 text-center space-y-2.5">
-                <div class="inline-block w-6 h-6 border-2 border-teal-600 border-t-transparent rounded-full animate-spin"></div>
-                <div class="text-xs font-bold text-slate-700">در حال دریافت رزومه‌های «${escapeHtml(statusLabel)}» از پرتال...</div>
-                <div class="text-[11px] text-slate-500">مرتب‌سازی مطابق ترتیب زنده سایت انجام می‌شود؛ لطفاً منتظر بمانید.</div>
-            </div>
-        `;
-    }
-    setActivityState(`🔄 در حال دریافت رزومه‌های «${statusLabel}» از پرتال ایران‌اویل‌جاب...`, 'لطفاً صبر کنید؛ اطلاعات زنده از سایت در حال دریافت است.', true);
+
+    // Immediately set dropdown filter and show whatever we already have locally while streaming new ones
+    document.getElementById('filterSiteStatus').value = (statusCode === 'AUTO' || statusCode === 'ALL') ? '' : String(statusCode);
+    document.getElementById('filterSubStatus').value = '';
+    document.getElementById('cvSearchInput').value = '';
+
+    const strip = document.getElementById('syncProgressStrip');
+    const txtEl = document.getElementById('syncProgressText');
+    const barEl = document.getElementById('syncProgressBar');
+    if (strip) strip.classList.remove('hidden');
+    if (txtEl) txtEl.textContent = `در حال دریافت «${statusLabel}»... (۰ از ۲۵)`;
+    if (barEl) barEl.style.width = '8%';
+
+    setActivityState(`🔄 در حال دریافت تدریجی «${statusLabel}» از پرتال...`, 'نیازی به صبر نیست؛ هر رزومه به‌محض دریافت نمایش داده می‌شود و می‌توانید همزمان کار کنید.', true);
+
     try {
-        showToast(`در حال دریافت رزومه‌های «${statusLabel}» از پرتال...`);
-        const res = await apiFetch(`/api/sync/unreviewed?limit=25&status=${encodeURIComponent(statusCode)}&mirror_portal=true`, { method: 'POST' });
-        const syncedCount = res.synced_count ?? res.indexed_count ?? res.total_fetched ?? res.count ?? 0;
-        const usedStatus = String(res.status_used || statusCode);
-        document.getElementById('filterSiteStatus').value = (statusCode === 'AUTO' || statusCode === 'ALL')
-            ? (usedStatus === '60' ? '60' : '')
-            : String(statusCode);
-        document.getElementById('filterSubStatus').value = '';
-        document.getElementById('cvSearchInput').value = '';
-        await loadSystemStatus();
-        await loadPortalStats();
+        gIsSyncingPortal = true;
+        gLastSyncedSoFar = -1;
+        await apiFetch(`/api/sync/start?limit=25&status=${encodeURIComponent(statusCode)}&mirror_portal=true`, { method: 'POST' });
         await loadCvList();
-        setActivityState(`✅ دریافت «${statusLabel}» انجام شد (${syncedCount} رزومه به ترتیب سایت).`, 'گام بعدی: یک رزومه از ستون راست انتخاب کنید.', false);
-        showToast(`تعداد ${syncedCount} رزومه از بخش «${statusLabel}» دریافت و به ترتیب سایت نمایش داده شد.`);
+
+        if (gSyncPollTimer) clearInterval(gSyncPollTimer);
+        gSyncPollTimer = setInterval(async () => {
+            try {
+                const prog = await apiFetch('/api/sync/progress');
+                const soFar = Number(prog.synced_so_far || 0);
+                const target = Math.max(1, Number(prog.total_target || 25));
+                const pct = Math.min(100, Math.max(8, Math.round((soFar / target) * 100)));
+                if (txtEl) txtEl.textContent = `در حال دریافت «${statusLabel}»: ${soFar} از ${target} رزومه...`;
+                if (barEl) barEl.style.width = `${pct}%`;
+
+                if (soFar !== gLastSyncedSoFar) {
+                    gLastSyncedSoFar = soFar;
+                    await loadCvList();
+                    await loadSystemStatus();
+                }
+
+                if (!prog.is_syncing) {
+                    clearInterval(gSyncPollTimer);
+                    gSyncPollTimer = null;
+                    gIsSyncingPortal = false;
+                    if (strip) strip.classList.add('hidden');
+                    await loadPortalStats();
+                    await loadSystemStatus();
+                    await loadCvList();
+                    if (prog.error) {
+                        setActivityState(`❌ خطا در دریافت از پرتال: ${prog.error}`, 'اتصال اینترنت یا ورود به پرتال را بررسی کنید.', false);
+                        showToast(`خطا در همگام‌سازی: ${prog.error}`, true);
+                    } else {
+                        setActivityState(`✅ دریافت «${statusLabel}» کامل شد (${soFar} رزومه به ترتیب سایت).`, 'تا ۵ رزومه انتخاب و به صف AI اضافه کنید یا یکی را باز کنید.', false);
+                        showToast(`✅ ${soFar} رزومه از بخش «${statusLabel}» به ترتیب سایت دریافت شد.`);
+                    }
+                }
+            } catch (pollErr) {
+                console.warn('Sync progress poll warning:', pollErr);
+            }
+        }, 1200);
     } catch (err) {
-        setActivityState(`❌ خطا در دریافت از پرتال: ${err.message}`, 'اتصال اینترنت یا ورود به پرتال را بررسی کنید.', false);
-        showToast(`خطا در همگام‌سازی: ${err.message}`, true);
-        await loadCvList();
-    } finally {
         gIsSyncingPortal = false;
+        if (strip) strip.classList.add('hidden');
+        setActivityState(`❌ خطا در شروع دریافت: ${err.message}`, 'اتصال به سرور محلی را بررسی کنید.', false);
+        showToast(`خطا در همگام‌سازی: ${err.message}`, true);
     }
 }
 
@@ -699,31 +1005,47 @@ function renderCvList() {
         container.innerHTML = '<div class="p-6 text-center text-xs text-slate-400">رزومه‌ای با این فیلتر یافت نشد.</div>';
         return;
     }
+    const queuedMap = new Map((gQueueDetails.queued || []).map(x => [String(x.cv_id), x.position]));
+    const currAiId = gQueueDetails.current ? String(gQueueDetails.current.cv_id) : '';
     container.innerHTML = filtered.map(cv => {
-        const active = String(cv.cv_id) === String(gSelectedCvId);
+        const cid = String(cv.cv_id);
+        const active = cid === String(gSelectedCvId);
+        const checked = gSelectedBatchIds.has(cid);
+        const qPos = queuedMap.get(cid);
+        const isAiNow = cid === currAiId || cv.local_pipeline_status === 'AI_PROCESSING';
         const pipeMap = {
-            'DOWNLOADED_WAITING_AI': '<span class="badge bg-amber-100 text-amber-800">⏳ آماده ارسال به AI</span>',
-            'AI_PROCESSING': '<span class="badge bg-indigo-100 text-indigo-800">⚙️ در حال تحلیل AI</span>',
-            'READY_FOR_REVIEW': '<span class="badge bg-sky-100 text-sky-800">🤖 آماده تایید دونه‌دونه</span>',
-            'APPROVED_BY_OPERATOR': '<span class="badge bg-emerald-100 text-emerald-800">✅ تایید HITL شد</span>',
-            'SYNCED_TO_SITE': '<span class="badge bg-teal-100 text-teal-800">🚀 اعمال‌شده روی سایت</span>',
+            'DOWNLOADED_WAITING_AI': '<span class="badge bg-amber-100 text-amber-800">آماده ارسال به AI</span>',
+            'AI_PROCESSING': '<span class="badge bg-indigo-600 text-white">⚙️ در حال تحلیل AI</span>',
+            'READY_FOR_REVIEW': '<span class="badge bg-emerald-100 text-emerald-800">✅ آماده مغایرت‌گیری</span>',
+            'APPROVED_BY_OPERATOR': '<span class="badge bg-teal-100 text-teal-800">✅ تایید HITL شد</span>',
+            'SYNCED_TO_SITE': '<span class="badge bg-teal-600 text-white">🚀 اعمال‌شده روی سایت</span>',
         };
-        const hitlBadge = pipeMap[cv.local_pipeline_status] || '<span class="badge bg-slate-100 text-slate-600">در انتظار بررسی</span>';
+        let hitlBadge = pipeMap[cv.local_pipeline_status] || '<span class="badge bg-slate-100 text-slate-600">در انتظار بررسی</span>';
+        if (isAiNow) {
+            hitlBadge = '<span class="badge bg-indigo-600 text-white">⚙️ در حال تحلیل الآن</span>';
+        } else if (qPos) {
+            hitlBadge = `<span class="badge bg-amber-500 text-white">⏳ در صف AI (#${qPos})</span>`;
+        }
         const conflictBadge = cv.conflict_count > 0
             ? `<span class="badge bg-rose-100 text-rose-700">${cv.conflict_count} مغایرت</span>`
             : '';
         return `
-            <div onclick="selectCv('${escapeHtml(cv.cv_id)}')"
-                 class="p-3 cursor-pointer transition ${active ? 'bg-teal-50 border-r-4 border-teal-600' : 'hover:bg-slate-50'}">
+            <div onclick="selectCv('${escapeHtml(cid)}')"
+                 class="p-3 cursor-pointer transition ${active ? 'bg-teal-50 border-r-4 border-teal-600' : (checked ? 'bg-indigo-50/60' : 'hover:bg-slate-50')}">
                 <div class="flex items-center justify-between gap-2">
-                    <div class="font-bold text-xs text-slate-800 truncate">${escapeHtml(cv.applicant_name || 'بدون نام')}</div>
-                    <span class="mono text-[10px] text-slate-500">#${escapeHtml(cv.cv_id)}</span>
+                    <div class="flex items-center gap-2 min-w-0">
+                        <input type="checkbox" ${checked ? 'checked' : ''}
+                               onclick="event.stopPropagation(); toggleCvSelection('${escapeHtml(cid)}')"
+                               class="w-3.5 h-3.5 rounded accent-indigo-600 shrink-0 cursor-pointer"
+                               title="انتخاب برای افزودن به صف هوش مصنوعی (۱ تا ۵ مورد)">
+                        <div class="font-bold text-xs text-slate-800 truncate">${escapeHtml(cv.applicant_name || 'بدون نام')}</div>
+                    </div>
+                    <span class="mono text-[10px] text-slate-500 shrink-0">#${escapeHtml(cid)}</span>
                 </div>
-                <div class="text-[11px] text-slate-600 truncate mt-0.5">${escapeHtml(cv.occupation_title || '—')}</div>
-                ${cv.second_occupation_title ? `<div class="text-[10px] text-indigo-700 truncate mt-0.5">عنوان دوم: ${escapeHtml(cv.second_occupation_title)}</div>` : ''}
-                <div class="flex items-center flex-wrap gap-1 mt-2">
+                <div class="text-[11px] text-slate-600 truncate mt-0.5 pr-5">${escapeHtml(cv.occupation_title || '—')}</div>
+                ${cv.second_occupation_title ? `<div class="text-[10px] text-indigo-700 truncate mt-0.5 pr-5">عنوان دوم: ${escapeHtml(cv.second_occupation_title)}</div>` : ''}
+                <div class="flex items-center flex-wrap gap-1 mt-2 pr-5">
                     <span class="badge bg-sky-100 text-sky-800">${escapeHtml(cv.site_status_label_fa)}</span>
-                    ${cv.app_sub_status ? `<span class="badge bg-purple-100 text-purple-800 mono">${escapeHtml(cv.app_sub_status)}</span>` : ''}
                     ${hitlBadge}
                     ${conflictBadge}
                 </div>
@@ -739,6 +1061,7 @@ async function selectCv(cvId) {
     pane.innerHTML = '<div class="p-8 text-center text-xs text-slate-400">در حال بارگذاری جزئیات رزومه...</div>';
     try {
         gSelectedDetail = await apiFetch(`/api/cvs/${encodeURIComponent(cvId)}`);
+        gPrevSelectedPipelineStatus = gSelectedDetail?.summary?.local_pipeline_status || null;
         renderCvDetail(gSelectedDetail);
     } catch (err) {
         pane.innerHTML = `<div class="p-6 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700">${escapeHtml(err.message)}</div>`;
@@ -1238,17 +1561,20 @@ function renderCvDetail(detail, resetState = true) {
 
 async function analyzeCurrentCv() {
     if (!gSelectedCvId) return;
-    setActivityState(`🤖 هوش مصنوعی در حال تحلیل رزومه #${gSelectedCvId} و خواندن PDF است... لطفاً صبر کنید.`, 'در حال استخراج پیشنهادها همراه با رفرنس قانونی...', true);
+    const cid = String(gSelectedCvId);
     try {
-        showToast(`در حال ارسال رزومه #${gSelectedCvId} به هوش مصنوعی...`);
-        await apiFetch(`/api/cvs/${encodeURIComponent(gSelectedCvId)}/analyze`, { method: 'POST' });
-        showToast('تحلیل هوش مصنوعی انجام شد؛ لیست اقدامات پیشنهادی آماده تایید دونه‌دونه است.');
-        gCvSubTab = 'ai';
-        await loadCvList();
-        await selectCv(gSelectedCvId);
+        await apiFetch('/api/ai/queue/enqueue', {
+            method: 'POST',
+            body: JSON.stringify({ cv_ids: [cid], front: true }),
+        });
+        gPrevSelectedPipelineStatus = 'AI_PROCESSING';
+        setActivityState(`⚡ رزومه #${cid} در اولویت صف هوش مصنوعی قرار گرفت.`, 'نیازی به صبر نیست؛ می‌توانید همزمان رزومه‌های دیگر را بررسی یا ویرایش کنید.', true);
+        showToast(`🤖 رزومه #${cid} به صف اولویت AI ارسال شد — به‌محض اتمام، مغایرت‌ها خودکار نمایش داده می‌شوند.`);
+        await pollAiQueueDetails();
+        renderCvList();
     } catch (err) {
-        setActivityState(`❌ خطا در تحلیل رزومه #${gSelectedCvId}`, err.message, false);
-        showToast(`خطا در تحلیل: ${err.message}`, true);
+        setActivityState(`❌ خطا در ارسال رزومه #${cid} به صف AI`, err.message, false);
+        showToast(`خطا در ارسال به صف: ${err.message}`, true);
     }
 }
 
@@ -1843,20 +2169,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     applyDarkMode(savedTheme === 'dark');
     await loadSystemStatus();
     await loadPortalStats();
-    if (gStatus?.live_sync_on_startup) {
-        try {
-            showToast('در حال دریافت خودکار رزومه‌های بررسی‌نشده جدید از پرتال...');
-            await apiFetch('/api/sync/unreviewed?limit=25&status=AUTO', { method: 'POST' });
-            await loadSystemStatus();
-            await loadPortalStats();
-        } catch (err) {
-            console.warn('Startup auto-sync warning:', err);
-        }
-    }
     const bySt = gStatus?.counts?.by_site_status || {};
     document.getElementById('filterSiteStatus').value = (bySt['60'] || 0) > 0 ? '60' : '';
     await loadCvList();
+    await pollAiQueueDetails();
+    if (gStatus?.live_sync_on_startup) {
+        // Non-blocking background startup sync: resumes appear 1-by-1 without delaying the UI
+        syncPortalWithStatus('AUTO');
+    }
     setInterval(loadSystemStatus, 15000);
+    setInterval(pollAiQueueDetails, 3000);
 });
 </script>
 </body>

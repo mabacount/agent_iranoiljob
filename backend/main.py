@@ -54,7 +54,7 @@ from backend.database.repository import (
 from backend.notifications.faraz_sms_client import FarazSmsClient
 from backend.policy.policy_rag import PolicyRagEngine
 from backend.policy.seed_cards import ensure_seed_policies_loaded
-from backend.rpa.crawler import CvCrawler
+from backend.rpa.crawler import CvCrawler, PortalSyncManager
 from backend.rpa.writer import CvWriter
 from backend.schemas.canonical import (
     AppSubStatus,
@@ -200,6 +200,15 @@ class SmsDryRunTestRequest(BaseModel):
     candidate_name: Optional[str] = "کارجوی آزمایشی"
     missing_sections: List[str] = Field(default_factory=lambda: ["سوابق شغلی"])
     nudge_day: int = 0
+
+
+class EnqueueBatchRequest(BaseModel):
+    cv_ids: List[str] = Field(default_factory=list)
+    front: bool = False
+
+
+class AutoEnqueueModeRequest(BaseModel):
+    enabled: bool = False
 
 
 # ==============================================================================
@@ -710,12 +719,62 @@ def pause_ai_queue():
     return {"status": "paused"}
 
 
+@app.post("/api/ai/queue/enqueue")
+def enqueue_ai_batch(req: EnqueueBatchRequest):
+    if not req.cv_ids:
+        raise HTTPException(status_code=400, detail="هیچ رزومه‌ای برای افزودن به صف انتخاب نشده است.")
+    return AiQueueWorker.get_instance().enqueue_batch(req.cv_ids, front=req.front)
+
+
+@app.post("/api/ai/queue/remove/{cv_id}")
+def remove_from_ai_queue(cv_id: str):
+    return AiQueueWorker.get_instance().remove_from_queue(cv_id)
+
+
+@app.post("/api/ai/queue/clear")
+def clear_ai_queue():
+    return AiQueueWorker.get_instance().clear_queue()
+
+
+@app.post("/api/ai/queue/auto-mode")
+def set_ai_auto_enqueue_mode(req: AutoEnqueueModeRequest):
+    return AiQueueWorker.get_instance().set_auto_enqueue(req.enabled)
+
+
+@app.get("/api/ai/queue/details")
+def get_ai_queue_details():
+    return AiQueueWorker.get_queue_details()
+
+
 # ==============================================================================
-# Portal Sync
+# Portal Sync (Streaming Non-Blocking + Legacy Sync)
 # ==============================================================================
 @app.get("/api/sync/portal-stats")
 def get_portal_stats():
     return CvCrawler.get_portal_statistics()
+
+
+@app.post("/api/sync/start")
+def start_async_portal_sync(
+    limit: int = 25,
+    status: str = "AUTO",
+    mirror_portal: bool = True,
+):
+    return PortalSyncManager.get_instance().start_async_sync(
+        limit=limit,
+        status_filter=status,
+        mirror_portal=mirror_portal,
+    )
+
+
+@app.get("/api/sync/progress")
+def get_async_portal_sync_progress():
+    return PortalSyncManager.get_instance().get_progress()
+
+
+@app.post("/api/sync/cancel")
+def cancel_async_portal_sync():
+    return PortalSyncManager.get_instance().cancel_active_sync()
 
 
 @app.post("/api/sync/unreviewed")
